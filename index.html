@@ -3,9 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Club Deportivo Municipal Adelia María | Panel Principal</title>
+    <title>Acceso al Sistema</title>
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
+
+    <style>
+        html.esperando-login .app-shell {
+            display: none !important;
+        }
+        html.esperando-login body {
+            background: #0b1120;
+        }
+    </style>
+    <script>
+        (function () {
+            if (!sessionStorage.getItem("cdm_sesion_activa_v1")) {
+                document.documentElement.classList.add("esperando-login");
+                const esperarSesion = setInterval(function () {
+                    if (sessionStorage.getItem("cdm_sesion_activa_v1")) {
+                        document.documentElement.classList.remove("esperando-login");
+                        clearInterval(esperarSesion);
+                    }
+                }, 80);
+            }
+        })();
+    </script>
 </head>
 <body>
 
