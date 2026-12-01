@@ -3068,7 +3068,7 @@ function sincronizarCambiosHaciaServidorCDM() {
         if (typeof guardarSnapshotClubActualEnMapaLocal === "function") {
             guardarSnapshotClubActualEnMapaLocal();
         }
-        const sesion = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+        const sesion = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
         if (sesion?.rol === "usuario" && sesion.personaId) {
             const miPersona = basePersonas.find(x => Number(x.id) === Number(sesion.personaId));
             if (miPersona) {
@@ -3106,7 +3106,7 @@ async function sincronizarEstadoDesdeServidorCDM() {
         const clubUrl = params.get("club") || params.get("cliente");
         if (clubUrl) {
             const limpio = clubUrl.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "_");
-            if (limpio) localStorage.setItem("cdm_club_activo_id_v1", limpio);
+            if (limpio) sessionStorage.setItem("cdm_club_activo_id_v1", limpio);
         }
         const claveClub = obtenerClaveClubActivoCDM();
         const resp = await fetch(`/api/cdm/estado?club=${encodeURIComponent(claveClub)}`, { cache: "no-store" });
@@ -3654,7 +3654,7 @@ function limpiarTodoElSistema() {
     function obtenerClaveClub15() {
         return typeof obtenerClaveClubActivoCDM === "function"
             ? obtenerClaveClubActivoCDM()
-            : (localStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
+            : (sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
     }
 
     function storageKey15(claveOpt = null) {
@@ -7614,7 +7614,7 @@ function limpiarTodoElSistema() {
 
     function esUsuarioFinal19() {
         try {
-            const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+            const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
             if (ses?.rol === "usuario") return true;
             if (document.body?.getAttribute("data-rol") === "usuario") return true;
         } catch {}
@@ -8108,7 +8108,7 @@ function limpiarTodoElSistema() {
 
     function esUsuarioFinal20() {
         try {
-            const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+            const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
             if (ses?.rol === "usuario") return true;
             if (document.body?.getAttribute("data-rol") === "usuario") return true;
         } catch {}
@@ -8117,7 +8117,7 @@ function limpiarTodoElSistema() {
 
     function obtenerNombreUsuarioActual20() {
         try {
-            const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+            const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
             return ses?.nombre || ses?.usuario || "Profesor / DT";
         } catch {
             return "Profesor / DT";

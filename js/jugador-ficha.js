@@ -399,7 +399,7 @@ function obtenerIdJugadorDesdeURL() {
     const idParam = params.get("id");
     if (idParam) return Number(idParam);
     try {
-        const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+        const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
         if (ses?.personaId) return Number(ses.personaId);
     } catch {}
     return null;
@@ -420,7 +420,7 @@ function obtenerJugadorActualPorURL() {
 
 function esUsuarioFinalEnFicha() {
     try {
-        const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+        const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
         if (ses?.rol === "usuario") return true;
         if (document.body?.getAttribute("data-rol") === "usuario") return true;
     } catch {}

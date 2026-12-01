@@ -376,7 +376,7 @@
     }
 
     function obtenerDatosPacienteVivo(claveHint) {
-        let club = typeof obtenerClaveClubActivoCDM === "function" ? obtenerClaveClubActivoCDM() : (localStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
+        let club = typeof obtenerClaveClubActivoCDM === "function" ? obtenerClaveClubActivoCDM() : (sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
         const ses = typeof obtenerSesionActivaCDM === "function" ? obtenerSesionActivaCDM() : null;
         const params = new URLSearchParams(window.location.search);
         const idBusq = Number(params.get("id") || ses?.personaId || 0);

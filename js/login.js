@@ -6,6 +6,7 @@
  * - Si ingresa un Deportista/Socio con su Código Personal: detecta su club/gimnasio y abre su ficha en Modo Cápsula
  */
 
+
 const CREDENCIALES_ADMIN = {
     usuario: "cdm",
     clave: "cdm2026"
@@ -29,11 +30,11 @@ function obtenerClaveClubActivoCDM() {
     if (clubUrl) {
         const limpio = clubUrl.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "_");
         if (limpio) {
-            localStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, limpio);
+            sessionStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, limpio);
             return limpio;
         }
     }
-    return localStorage.getItem(STORAGE_CLUB_ACTIVO_KEY) || CLAVE_CLUB_DEFECTO_CDM;
+    return sessionStorage.getItem(STORAGE_CLUB_ACTIVO_KEY) || CLAVE_CLUB_DEFECTO_CDM;
 }
 
 function obtenerMapaLocalClubesCDM() {
@@ -94,7 +95,7 @@ function guardarSnapshotClubActualEnMapaLocal() {
 function cargarEstadoClubEnLocalStorage(estadoClub, claveClub) {
     if (!estadoClub) return;
     const clave = claveClub || estadoClub.claveClub || CLAVE_CLUB_DEFECTO_CDM;
-    localStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, clave);
+    sessionStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, clave);
     localStorage.setItem("cdm_personas_v1", JSON.stringify(Array.isArray(estadoClub.personas) ? estadoClub.personas : []));
     localStorage.setItem("cdm_rutinas_v1", JSON.stringify(Array.isArray(estadoClub.rutinas) ? estadoClub.rutinas : []));
     localStorage.setItem("cdm_partidos_v1", JSON.stringify(Array.isArray(estadoClub.partidos) ? estadoClub.partidos : []));
@@ -348,7 +349,7 @@ async function mostrarHubSelectorDeComercios() {
 }
 
 function salirDelHubAlLoginGenerico() {
-    localStorage.removeItem(STORAGE_SESION_KEY);
+    sessionStorage.removeItem(STORAGE_SESION_KEY);
     const card = document.getElementById("contenedorTarjetaLogin");
     const vistaLogin = document.getElementById("vistaLoginGenerico");
     const vistaHub = document.getElementById("vistaHubSuperAdmin");
@@ -382,11 +383,11 @@ async function entrarAComercioDesdeHub(claveClub, paginaForzada = null) {
     if (estadoCargado) {
         cargarEstadoClubEnLocalStorage(estadoCargado, claveClub);
     } else {
-        localStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, claveClub);
+        sessionStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, claveClub);
     }
 
     const lic = obtenerLicenciaConfigCDM();
-    localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+    sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
         rol: "admin",
         esSuperAdmin: true,
         claveClub: claveClub,
@@ -869,7 +870,7 @@ function asegurarCodigosEnStorage() {
 
 function obtenerSesionActivaCDM() {
     try {
-        return JSON.parse(localStorage.getItem(STORAGE_SESION_KEY)) || null;
+        return JSON.parse(sessionStorage.getItem(STORAGE_SESION_KEY)) || null;
     } catch {
         return null;
     }
@@ -881,7 +882,7 @@ function esAdminCDM() {
 }
 
 function cerrarSesionCDM() {
-    localStorage.removeItem(STORAGE_SESION_KEY);
+    sessionStorage.removeItem(STORAGE_SESION_KEY);
     sessionStorage.removeItem("cdm_socio_dni_activo");
     window.location.href = "login.html";
 }
@@ -918,7 +919,7 @@ async function iniciarSesionComoAdmin(e) {
     //    Abre el Hub Selector de Comercios, Clubes y Gimnasios para elegir a cuál entrar o crear uno nuevo
     if (CREDENCIALES_SUPERADMIN.usuarios.includes(user) && CREDENCIALES_SUPERADMIN.claves.includes(pass)) {
         asegurarCodigosEnStorage();
-        localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+        sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
             rol: "admin",
             esSuperAdmin: true,
             nombre: "Gonzalo Adanchú (Admin General)",
@@ -945,7 +946,7 @@ async function iniciarSesionComoAdmin(e) {
             if (resp.ok && data.ok && data.estado) {
                 cargarEstadoClubEnLocalStorage(data.estado, data.claveClub);
                 const lic = data.estado.licenciaConfig || obtenerLicenciaConfigCDM();
-                localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                     rol: "admin",
                     esSuperAdmin: false,
                     claveClub: data.claveClub,
@@ -975,7 +976,7 @@ async function iniciarSesionComoAdmin(e) {
         }
         cargarEstadoClubEnLocalStorage(encontradoLocal, encontradoLocal.claveClub);
         const lic = encontradoLocal.licenciaConfig || obtenerLicenciaConfigCDM();
-        localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+        sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
             rol: "admin",
             esSuperAdmin: false,
             claveClub: encontradoLocal.claveClub,
@@ -1044,7 +1045,7 @@ async function iniciarSesionConCodigo(e) {
         return;
     }
 
-    localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+    sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
         rol: "usuario",
         personaId: encontrado.id,
         dni: encontrado.dni,
@@ -5946,9 +5947,9 @@ iniciarSesionConCodigo = async function (e) {
     const fichaPac = buscarPacienteConsultorioPorCodigoODni10(rawInput);
     if (fichaPac) {
         if (fichaPac.claveClub) {
-            localStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, fichaPac.claveClub);
+            sessionStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, fichaPac.claveClub);
         }
-        localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+        sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
             rol: "usuario",
             esPacienteConsultorio: true,
             clavePaciente: fichaPac.clave,
@@ -8034,7 +8035,7 @@ iniciarSesionComoAdmin = async function (e) {
                 const lic = data.estado.licenciaConfig || obtenerLicenciaConfigCDM();
                 const esStaff = data.nivelAdmin === "staff" && data.staffPerfil;
 
-                localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                     rol: "admin",
                     esSuperAdmin: false,
                     nivelAdmin: esStaff ? "staff" : "principal",
@@ -8066,7 +8067,7 @@ iniciarSesionComoAdmin = async function (e) {
             }
             cargarEstadoClubEnLocalStorage(club, club.claveClub);
             const lic = club.licenciaConfig || obtenerLicenciaConfigCDM();
-            localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+            sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                 rol: "admin",
                 esSuperAdmin: false,
                 nivelAdmin: "staff",
@@ -9484,7 +9485,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
 
             if (data.rol === "admin") {
                 const esStaff = data.nivelAdmin === "staff" && data.staffPerfil;
-                localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                     rol: "admin",
                     esSuperAdmin: false,
                     nivelAdmin: esStaff ? "staff" : "principal",
@@ -9502,7 +9503,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
 
             if (data.esPacienteConsultorio && data.paciente) {
                 sincronizarPacienteEnRegistroUniversal21(data.paciente, data.claveClub);
-                localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                     rol: "usuario",
                     esPacienteConsultorio: true,
                     clavePaciente: `id_${data.paciente.id}`,
@@ -9520,7 +9521,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
             }
 
             if (data.persona) {
-                localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                     rol: "usuario",
                     personaId: data.persona.id,
                     dni: data.persona.dni,
@@ -9710,7 +9711,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
 
             cargarEstadoClubEnLocalStorage(data.estado, data.claveClub);
             const lic = data.estado?.licenciaConfig || obtenerLicenciaConfigCDM();
-            localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+            sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                 rol: "admin",
                 esSuperAdmin: false,
                 nivelAdmin: "principal",
@@ -9857,7 +9858,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
                     const lic = data.estado.licenciaConfig || obtenerLicenciaConfigCDM();
                     const esStaff = data.nivelAdmin === "staff" && data.staffPerfil;
 
-                    localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                    sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                         rol: "admin",
                         esSuperAdmin: false,
                         nivelAdmin: esStaff ? "staff" : "principal",
@@ -9907,7 +9908,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
 
                     if (data.esPacienteConsultorio && data.paciente) {
                         sincronizarPacienteEnRegistroUniversal21(data.paciente, data.claveClub);
-                        localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                        sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                             rol: "usuario",
                             esPacienteConsultorio: true,
                             clavePaciente: `id_${data.paciente.id}`,
@@ -9925,7 +9926,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
                     }
 
                     if (data.persona) {
-                        localStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
+                        sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
                             rol: "usuario",
                             personaId: data.persona.id,
                             dni: data.persona.dni,
@@ -12067,7 +12068,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
                 document.body?.classList.contains("login-page");
             if (enLogin) {
                 const mapa = obtenerMapaLocalClubesCDM();
-                const claveAct = localStorage.getItem(STORAGE_CLUB_ACTIVO_KEY);
+                const claveAct = sessionStorage.getItem(STORAGE_CLUB_ACTIVO_KEY);
                 if (!claveAct || !mapa[claveAct]) {
                     return mapa;
                 }
@@ -12115,15 +12116,15 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         } catch {}
 
         // Si era el comercio activo en este navegador, cambiar al siguiente disponible o limpiar caché
-        if (localStorage.getItem(STORAGE_CLUB_ACTIVO_KEY) === claveClub) {
+        if (sessionStorage.getItem(STORAGE_CLUB_ACTIVO_KEY) === claveClub) {
             const restantes = Object.keys(mapa);
             if (restantes.length > 0) {
-                localStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, restantes[0]);
+                sessionStorage.setItem(STORAGE_CLUB_ACTIVO_KEY, restantes[0]);
                 if (typeof cargarEstadoClubEnLocalStorage === "function" && mapa[restantes[0]]) {
                     cargarEstadoClubEnLocalStorage(mapa[restantes[0]], restantes[0]);
                 }
             } else {
-                localStorage.removeItem(STORAGE_CLUB_ACTIVO_KEY);
+                sessionStorage.removeItem(STORAGE_CLUB_ACTIVO_KEY);
                 ["cdm_personas_v1", "cdm_rutinas_v1", "cdm_partidos_v1", "cdm_alineaciones_v2", "cdm_microciclos_v1", STORAGE_LICENCIA_KEY].forEach(k => {
                     localStorage.removeItem(k);
                 });

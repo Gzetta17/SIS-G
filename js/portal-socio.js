@@ -37,7 +37,7 @@ function obtenerSocioLogueadoURLoSession() {
         if (porDni) return porDni;
     }
     try {
-        const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1"));
+        const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1"));
         if (ses?.personaId) return basePersonas.find(p => Number(p.id) === Number(ses.personaId) && p.activo) || null;
     } catch {}
     return null;

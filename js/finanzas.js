@@ -262,7 +262,7 @@
     function clubKeyFin() {
         return typeof obtenerClaveClubActivoCDM === "function"
             ? obtenerClaveClubActivoCDM()
-            : (localStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
+            : (sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
     }
 
     function storageKeyFin(clubOpt = null) {
@@ -275,7 +275,7 @@
 
     function esAdminSesionFin() {
         try {
-            const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+            const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
             return Boolean(ses && ses.rol === "admin");
         } catch {
             return false;

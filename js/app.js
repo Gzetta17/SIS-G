@@ -14,6 +14,9 @@
 // 1. ESTADO GLOBAL Y VARIABLES DE SESIÓN
 // =========================================================================
 
+
+
+
 let basePersonas = JSON.parse(localStorage.getItem("cdm_personas_v1")) || [];
 let baseRutinas = JSON.parse(localStorage.getItem("cdm_rutinas_v1")) || [];
 let basePartidos = JSON.parse(localStorage.getItem("cdm_partidos_v1")) || [];
@@ -70,7 +73,7 @@ if (typeof Chart !== "undefined") {
 // =========================================================================
 
 function obtenerClaveClubActivoCDM() {
-    return localStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal";
+    return sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal";
 }
 
 function obtenerLicenciaConfigCDM() {
@@ -189,7 +192,7 @@ aplicarTemaGuardadoCDM();
 // Guardia inmediato de sesión + carga automática de js/login.js
 (function () {
     const esLogin = window.location.pathname.toLowerCase().includes("login.html");
-    const sesion = localStorage.getItem("cdm_sesion_activa_v1");
+    const sesion = sessionStorage.getItem("cdm_sesion_activa_v1");
     if (!sesion && !esLogin) {
         window.location.replace("login.html");
         return;
@@ -387,7 +390,7 @@ function sincronizarCambiosHaciaServidorCDM() {
         if (typeof guardarSnapshotClubActualEnMapaLocal === "function") {
             guardarSnapshotClubActualEnMapaLocal();
         }
-        const sesion = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+        const sesion = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
         if (sesion?.rol === "usuario" && sesion.personaId) {
             const miPersona = basePersonas.find(x => Number(x.id) === Number(sesion.personaId));
             if (miPersona) {
@@ -433,7 +436,7 @@ async function sincronizarEstadoDesdeServidorCDM() {
         const clubUrl = params.get("club") || params.get("cliente");
         if (clubUrl) {
             const limpio = clubUrl.trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "_");
-            if (limpio) localStorage.setItem("cdm_club_activo_id_v1", limpio);
+            if (limpio) sessionStorage.setItem("cdm_club_activo_id_v1", limpio);
         }
         const claveClub = obtenerClaveClubActivoCDM();
         const resp = await fetch(`/api/cdm/estado?club=${encodeURIComponent(claveClub)}`, { cache: "no-store" });
@@ -572,7 +575,7 @@ function abrirPanelFotoPerfilCDM(idPersona) {
     const p = basePersonas.find(x => Number(x.id) === Number(idPersona));
     if (!p) return;
     try {
-        const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1"));
+        const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1"));
         if (ses?.rol === "usuario" && Number(ses.personaId) !== Number(p.id)) {
             mostrarToast("🔒 Solo podés modificar tu propia foto.");
             return;
@@ -1012,7 +1015,7 @@ function inicializarIndex() {
 
 function puedeEditarFotosPortadaIndexCDM() {
     try {
-        const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+        const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
         if (!ses) return false;
         return ses.rol === "admin" && ses.nivelAdmin !== "staff";
     } catch {
@@ -1735,7 +1738,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function esAdminNovedades() {
         try {
-            const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+            const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
             if (!ses) return false;
             return ses.rol === "admin" && ses.nivelAdmin !== "staff";
         } catch { return false; }
@@ -2275,7 +2278,7 @@ document.addEventListener("DOMContentLoaded", () => {
             window.inicializarPaginaJugadorIndividual = function () {
                 const r = _origJug.apply(this, arguments);
                 try {
-                    const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+                    const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
                     const esUsr = ses?.rol === "usuario" || document.body?.getAttribute("data-rol") === "usuario";
                     if (esUsr && typeof obtenerJugadorActualPorURL === "function") {
                         const p = obtenerJugadorActualPorURL();
@@ -2292,7 +2295,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (document.body?.dataset?.page === "perfil-individual" && typeof obtenerJugadorActualPorURL === "function") {
             try {
-                const ses = JSON.parse(localStorage.getItem("cdm_sesion_activa_v1") || "null");
+                const ses = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null");
                 if (ses?.rol === "usuario") {
                     const p = obtenerJugadorActualPorURL();
                     if (p) setTimeout(() => verificarYMostrarNovedadesUsuarioCDM(p), 300);
