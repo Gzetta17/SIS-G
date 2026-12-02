@@ -1787,9 +1787,9 @@ window.especialidadFiltroConsultorioCDM = "TODAS";
                 <!-- VISTA PC: TABLA COMPLETA -->
                 <div class="table-wrap cons-lote-desktop-table">
                     <table class="app-table" style="font-size:0.8rem;">
-                        <thead><tr><th>Fecha</th><th>Paciente / Afiliado</th><th>Obra Social</th><th>🔑 Token / Orden</th><th>Mutual ($)</th><th>Consultorio ($)</th></tr></thead>
+                        <thead><tr><th>Fecha</th><th>Paciente / Afiliado</th><th>Obra Social</th><th>🔑 Token / Orden</th><th>Mutual ($)</th><th>Consultorio ($)</th><th style="text-align:right;">Acciones</th></tr></thead>
                         <tbody>
-                            ${regs.length === 0 ? `<tr><td colspan="6"><div class="empty-box" style="padding:1rem;">Sin prestaciones de <b>${escH(espAct)}</b> para ${estadoUI.loteMes}.</div></td></tr>` :
+                            ${regs.length === 0 ? `<tr><td colspan="7"><div class="empty-box" style="padding:1rem;">Sin prestaciones de <b>${escH(espAct)}</b> para ${estadoUI.loteMes}.</div></td></tr>` :
                             regs.map(t => {
                                 const pac = db.pacientes.find(p => Number(p.id) === Number(t.pacienteId));
                                 const mut = buscarMutualPorId(db, t.mutualId, espAct);
@@ -1802,6 +1802,10 @@ window.especialidadFiltroConsultorioCDM = "TODAS";
                                         <td><input type="text" value="${escH(t.token || "")}" placeholder="Cargar token..." style="width:125px; min-height:30px; font-size:0.76rem; ${faltaTok ? "border-color:#ef4444;" : ""}" onchange="actualizarTokenRapidoTurno(${t.id}, this.value)"></td>
                                         <td><b>$${Number(t.valorMutual || 0).toLocaleString("es-AR")}</b></td>
                                         <td><b>$${(Number(t.coseguro || 0) + Number(t.valorParticular || 0)).toLocaleString("es-AR")}</b></td>
+                                        <td style="text-align:right; white-space:nowrap;">
+                                            <button type="button" class="btn btn-secondary btn-sm" style="min-height:28px;" onclick="abrirModalTurnoConsultorio(${t.id})" title="Editar precio o datos de esta sesión">✏️ Editar</button>
+                                            <button type="button" class="btn btn-danger btn-sm" style="min-height:28px; margin-left:3px;" onclick="eliminarTurnoCons(${t.id})" title="Eliminar esta sesión">🗑️</button>
+                                        </td>
                                     </tr>
                                 `;
                             }).join("")}
@@ -1809,7 +1813,7 @@ window.especialidadFiltroConsultorioCDM = "TODAS";
                     </table>
                 </div>
 
-                <!-- VISTA MÓVIL: LISTA COMPACTA CON CARGA RÁPIDA DE TOKEN -->
+                <!-- VISTA MÓVIL: LISTA COMPACTA CON CARGA RÁPIDA DE TOKEN Y ACCIONES -->
                 <div class="cons-lote-mobile-list">
                     ${regs.length === 0 ? `<div class="empty-box" style="padding:1rem; font-size:0.8rem;">Sin prestaciones en ${estadoUI.loteMes}.</div>` :
                     regs.map(t => {
@@ -1821,7 +1825,11 @@ window.especialidadFiltroConsultorioCDM = "TODAS";
                             <div class="cons-lote-row-mob" style="border-left-color:${faltaTok ? "#ef4444" : colorEsp};">
                                 <div class="cons-lote-row-top">
                                     <strong>${escH(t.pacienteNombre)}</strong>
-                                    <span class="badge badge-celeste" style="font-size:0.64rem;">${escH(mutCorta)}</span>
+                                    <div style="display:flex; gap:0.25rem; align-items:center;">
+                                        <span class="badge badge-celeste" style="font-size:0.64rem;">${escH(mutCorta)}</span>
+                                        <button type="button" class="btn btn-secondary btn-sm" style="min-height:26px; padding:0 7px;" onclick="abrirModalTurnoConsultorio(${t.id})" title="Editar">✏️</button>
+                                        <button type="button" class="btn btn-danger btn-sm" style="min-height:26px; padding:0 7px;" onclick="eliminarTurnoCons(${t.id})" title="Eliminar">🗑️</button>
+                                    </div>
                                 </div>
                                 <div class="cons-lote-row-bot">
                                     <small style="color:var(--ink-500);">
@@ -1838,19 +1846,6 @@ window.especialidadFiltroConsultorioCDM = "TODAS";
             </div>
         `;
     }
-
-    window.estadoUI_LoteMesCons = function (v) { estadoUI.loteMes = v; renderizarConsultorioCompleto(); };
-    window.estadoUI_LoteMutCons = function (v) { estadoUI.loteMutId = v; renderizarConsultorioCompleto(); };
-
-    window.actualizarTokenRapidoTurno = function (idTurno, val) {
-        const db = obtenerDatosConsultorioCDM();
-        const t = db.turnos.find(x => Number(x.id) === Number(idTurno));
-        if (!t) return;
-        t.token = String(val || "").trim();
-        guardarDatosConsultorioCDM(db);
-        toastCons("🔑 Token actualizado.");
-        renderizarConsultorioCompleto();
-    };
 
     window.exportarLoteMutualCSVCons = function () {
         const db = obtenerDatosConsultorioCDM();
@@ -4451,7 +4446,7 @@ function limpiarTodoElSistema() {
     // =====================================================================
     // 2. MOTOR FINANCIERO POR SESIÓN + RECONSTRUCCIÓN ATÓMICA DE CAJA
     // =====================================================================
-    function analizarFinanzasTurno17(db, t) {
+   function analizarFinanzasTurno17(db, t) {
         const mut = resolverMutual17(db, t.mutualId, t.especialidad);
         const pac = t.pacienteId ? (db.pacientes || []).find(p => Number(p.id) === Number(t.pacienteId)) : null;
         const esPart = Boolean(mut?.esParticular) || (Number(t.valorParticular || 0) > 0 && Number(t.valorMutual || 0) === 0);
@@ -4470,8 +4465,11 @@ function limpiarTodoElSistema() {
         const valOSNeto = Math.max(0, valOSBruto - descMonto);
 
         const montoConsultorio = esPart ? valPart : valCoseg;
-        const cosegCobrado = Boolean(t.coseguroCobrado);
-        const osCobrada = Boolean(t.mutualCobrada);
+        const esSinCargo = Boolean(t.sinCargo);
+        const sinPrecio = !esSinCargo && montoConsultorio <= 0 && valOSBruto <= 0;
+
+        const cosegCobrado = !esSinCargo && montoConsultorio > 0 && Boolean(t.coseguroCobrado);
+        const osCobrada = !esSinCargo && valOSBruto > 0 && Boolean(t.mutualCobrada);
         const tokenEntregado = Boolean(t.tokenEntregado || (t.token && String(t.token).trim()));
 
         // Prioriza la regla individual del paciente por sobre la mutual
@@ -4485,11 +4483,12 @@ function limpiarTodoElSistema() {
 
         const faltaCoseg = montoConsultorio > 0 && !cosegCobrado;
         const faltaOS = valOSBruto > 0 && !osCobrada;
-        const completo = !faltaCoseg && !faltaOS;
+        const completo = esSinCargo || (!sinPrecio && !faltaCoseg && !faltaOS);
         const mesTrabajo = String(t.fecha || "").slice(0, 7);
 
         return {
             mut, pac, esPart, mesTrabajo, reglaToken,
+            esSinCargo, sinPrecio,
             montoConsultorio, valOSBruto, descPct, descMonto, valOSNeto,
             cosegCobrado, osCobrada, tokenEntregado, requiereToken,
             faltaToken: requiereToken && !tokenEntregado,
@@ -4500,93 +4499,6 @@ function limpiarTodoElSistema() {
             totalPendienteReal: pendConsultorio + pendOSNeto
         };
     }
-
-    function construirAsientosDeTurno17(db, t) {
-        const res = [];
-        if (!t || t.estado === "cancelado") return res;
-        const fin = analizarFinanzasTurno17(db, t);
-
-        if (fin.cosegCobrado && fin.montoConsultorio > 0) {
-            res.push({
-                refKey: `cons_coseg_${t.id}`,
-                fecha: t.fechaPagoCoseguro || t.fecha || hoy17(),
-                tipo: "ingreso",
-                rubro: fin.esPart ? "Sesión Consultorio" : "Coseguro / Mutual",
-                concepto: `${fin.esPart ? "Sesión Particular" : `Coseguro (${fin.mut?.nombre || t.mutualNombre})`} — ${t.pacienteNombre} [Trab: ${fin.mesTrabajo}]`,
-                monto: fin.montoConsultorio,
-                medio: t.medioPagoCoseguro || "Efectivo",
-                origenConsultorio: true,
-                turnoId: t.id,
-                mesTrabajo: fin.mesTrabajo
-            });
-        }
-
-        if (!fin.esPart && fin.osCobrada && fin.valOSNeto > 0) {
-            const liqTxt = t.liquidacionRef ? ` • ${t.liquidacionRef}` : "";
-            const colTxt = fin.descPct > 0 ? ` (Bruto ${fmt17(fin.valOSBruto)} - ${fin.descPct}% Col.)` : "";
-            res.push({
-                refKey: `cons_mut_${t.id}`,
-                fecha: t.fechaPagoMutual || hoy17(),
-                tipo: "ingreso",
-                rubro: "Coseguro / Mutual",
-                concepto: `Obra Social ${fin.mut?.nombre || t.mutualNombre} — ${t.pacienteNombre} [Trab: ${fin.mesTrabajo}${liqTxt}]${colTxt}`,
-                monto: fin.valOSNeto,
-                medio: t.medioPagoMutual || "Transferencia",
-                origenConsultorio: true,
-                turnoId: t.id,
-                mesTrabajo: fin.mesTrabajo
-            });
-        }
-        return res;
-    }
-
-    window.reconstruirAsientosConsultorioEnCaja17 = function () {
-        if (!tieneConsultorioActivo17()) return;
-        const db = obtenerDatosConsultorioCDM();
-        const asientos = [];
-        (db.turnos || []).forEach(t => {
-            asientos.push(...construirAsientosDeTurno17(db, t));
-        });
-
-        if (typeof window.reemplazarAsientosConsultorioFinanzas === "function") {
-            window.reemplazarAsientosConsultorioFinanzas(asientos);
-        } else if (typeof window.sincronizarAsientoConsultorioFinanzas === "function") {
-            asientos.forEach(a => window.sincronizarAsientoConsultorioFinanzas(a));
-        }
-    };
-
-    function sincronizarCajaDesdeTurno17(db, t) {
-        if (typeof window.reemplazarAsientosConsultorioFinanzas === "function") {
-            window.reconstruirAsientosConsultorioEnCaja17();
-            return;
-        }
-        if (typeof window.sincronizarAsientoConsultorioFinanzas !== "function") return;
-        const asientos = construirAsientosDeTurno17(db, t);
-        const refs = new Set(asientos.map(a => a.refKey));
-        asientos.forEach(a => window.sincronizarAsientoConsultorioFinanzas(a));
-        if (typeof window.eliminarAsientoConsultorioFinanzas === "function") {
-            if (!refs.has(`cons_coseg_${t.id}`)) window.eliminarAsientoConsultorioFinanzas(`cons_coseg_${t.id}`);
-            if (!refs.has(`cons_mut_${t.id}`)) window.eliminarAsientoConsultorioFinanzas(`cons_mut_${t.id}`);
-        }
-    }
-
-    window.calcularResumenPendienteConsultorio17 = function () {
-        const db = obtenerDatosConsultorioCDM();
-        let pendTotal = 0, pendCoseg = 0, pendOS = 0, sesionesPend = 0, faltanTokens = 0;
-        (db.turnos || []).forEach(t => {
-            if (!t || t.estado === "cancelado") return;
-            const f = analizarFinanzasTurno17(db, t);
-            if (f.totalPendienteReal > 0) {
-                pendTotal += f.totalPendienteReal;
-                pendCoseg += f.pendConsultorio;
-                pendOS += f.pendOSNeto;
-                sesionesPend++;
-            }
-            if (f.faltaToken) faltanTokens++;
-        });
-        return { pendTotal, pendCoseg, pendOS, sesionesPend, faltanTokens };
-    };
-
     // =====================================================================
     // 3. ESTILOS COMPACTOS PARA OBRAS SOCIALES, CUPOS Y COBRANZAS
     // =====================================================================
@@ -5513,6 +5425,16 @@ function limpiarTodoElSistema() {
         refrescarVistasCobranza17();
     };
 
+    window.verMutualEnCob17 = function (mutId, mesTrab) {
+        ui17.cobMutId = mutId || "TODAS";
+        if (mesTrab) {
+            ui17.cobModoMes = "trabajo";
+            ui17.cobMesTrabajo = mesTrab;
+        }
+        ui17.cobSubTab = "sesiones";
+        refrescarVistasCobranza17();
+    };
+
     function renderCobSubSesiones17(cont, db, regs) {
         if (!regs.length) {
             cont.innerHTML = `<div class="empty-box" style="padding:1.25rem;">Sin sesiones en este filtro. Probá tocar <b>Todos</b> en el mes o alternar entre <b>Mes Trabajado</b> y <b>Mes Cobrado</b>.</div>`;
@@ -5543,8 +5465,12 @@ function limpiarTodoElSistema() {
                     </div>
                 `;
 
-            const celdaConsultorio = f.montoConsultorio <= 0
-                ? `<span style="color:var(--ink-400); font-size:0.74rem;">$0</span>`
+            const celdaConsultorio = f.esSinCargo
+                ? `<span class="badge badge-celeste" style="font-size:0.68rem;">🎁 Sin cargo</span>`
+                : f.sinPrecio
+                ? `<button type="button" class="btn btn-warn btn-sm" style="min-height:26px; font-size:0.71rem;" onclick="abrirModalDetalleCobroTurno17(${t.id})">⚠️ Sin precio</button>`
+                : f.montoConsultorio <= 0
+                ? `<button type="button" class="btn btn-ghost btn-sm" style="min-height:24px; font-size:0.71rem; color:var(--ink-500);" onclick="abrirModalDetalleCobroTurno17(${t.id})">$0 • + Cargar</button>`
                 : `
                     <label class="c17-check-pill ${f.cosegCobrado ? "is-ok" : "is-warn"}">
                         <input type="checkbox" ${f.cosegCobrado ? "checked" : ""} onchange="toggleCheckCobranza17(${t.id}, 'coseguroCobrado', this.checked)">
@@ -5553,8 +5479,10 @@ function limpiarTodoElSistema() {
                     ${f.cosegCobrado ? `<small style="display:block; font-size:0.66rem; color:var(--ink-500); margin-top:2px;">📅 ${esc17(t.fechaPagoCoseguro || t.fecha)} • ${esc17(t.medioPagoCoseguro || "Efectivo")}</small>` : ""}
                 `;
 
-            const celdaOS = f.esPart || f.valOSBruto <= 0
+            const celdaOS = f.esPart || f.esSinCargo
                 ? `<span style="color:var(--ink-400); font-size:0.74rem;">—</span>`
+                : f.valOSBruto <= 0
+                ? `<button type="button" class="btn btn-ghost btn-sm" style="min-height:24px; font-size:0.71rem; color:var(--ink-500);" onclick="abrirModalDetalleCobroTurno17(${t.id})">$0 • + Cargar</button>`
                 : `
                     <label class="c17-check-pill ${f.osCobrada ? "is-ok" : "is-warn"}" title="Bruto ${fmt17(f.valOSBruto)} - ${f.descPct}% Colegio (${fmt17(f.descMonto)})">
                         <input type="checkbox" ${f.osCobrada ? "checked" : ""} onchange="toggleCheckCobranza17(${t.id}, 'mutualCobrada', this.checked)">
@@ -5566,8 +5494,26 @@ function limpiarTodoElSistema() {
                     </small>
                 `;
 
+            const celdaAccion = f.sinPrecio
+                ? `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px; font-size:0.73rem;" onclick="abrirModalDetalleCobroTurno17(${t.id})">💲 Cargar precio / Cobrar</button>`
+                : f.esSinCargo
+                ? `
+                    <span class="badge badge-celeste" style="margin-right:4px;">🎁 Sin cargo</span>
+                    <button type="button" class="btn btn-ghost btn-sm" style="min-height:26px; font-size:0.72rem;" onclick="abrirModalDetalleCobroTurno17(${t.id})">✏️ Editar</button>
+                `
+                : `
+                    <label class="c17-check-pill ${f.completo ? "is-done" : ""}" title="Tildar para marcar todo cobrado o destildar para revertir">
+                        <input type="checkbox" ${f.completo ? "checked" : ""} onchange="toggleCobroCompleto17(${t.id}, this.checked)">
+                        <span>${f.completo ? "Cobrado" : "Cobrar todo"}</span>
+                    </label>
+                    <button type="button" class="btn ${f.completo ? "btn-ghost" : "btn-secondary"} btn-sm" style="min-height:26px; font-size:0.72rem; margin-left:4px;"
+                        onclick="abrirModalDetalleCobroTurno17(${t.id})" title="Editar precios, fecha de pago, medio o revertir cobro">
+                        ${f.completo ? "✏️ Editar" : "💲 Cobrar / Editar"}
+                    </button>
+                `;
+
             return `
-                <tr style="${f.completo ? "background:rgba(16,185,129,0.04);" : ""}">
+                <tr style="${f.sinPrecio ? "background:rgba(245,158,11,0.06);" : (f.completo ? "background:rgba(16,185,129,0.04);" : "")}">
                     <td>
                         <b>${esc17(t.fecha)}</b><br>
                         <small style="color:var(--ink-500);">Trab: <b>${esc17(formatearMesYM17(f.mesTrabajo))}</b></small>
@@ -5579,14 +5525,7 @@ function limpiarTodoElSistema() {
                     <td>${celdaToken}</td>
                     <td>${celdaConsultorio}</td>
                     <td>${celdaOS}</td>
-                    <td style="text-align:right; white-space:nowrap;">
-                        <label class="c17-check-pill ${f.completo ? "is-done" : ""}" title="Tildar para marcar todo cobrado">
-                            <input type="checkbox" ${f.completo ? "checked" : ""} onchange="toggleCobroCompleto17(${t.id}, this.checked)">
-                            <span>${f.completo ? "✓ Completo" : "Completo"}</span>
-                        </label>
-                        <button type="button" class="btn btn-ghost btn-sm" style="min-height:26px; padding:0 6px; margin-left:3px;"
-                            onclick="abrirModalDetalleCobroTurno17(${t.id})" title="Editar fecha de pago, mes liquidado, % colegio y medio">⚙️</button>
-                    </td>
+                    <td style="text-align:right; white-space:nowrap;">${celdaAccion}<button type="button" class="btn btn-danger btn-sm" style="min-height:26px; padding:0 7px; margin-left:4px;" onclick="eliminarTurnoDesdeCobranza17(${t.id})" title="Eliminar esta sesión">🗑️</button></td>
                 </tr>
             `;
         }).join("");
@@ -5595,13 +5534,15 @@ function limpiarTodoElSistema() {
             const f = analizarFinanzasTurno17(db, t);
             const mutCorta = (f.mut?.nombre || t.mutualNombre || "Particular").replace(/\s*\(Sin Obra Social\)/i, "");
             return `
-                <div class="cons-lote-row-mob" style="border-left-color:${f.completo ? "#10b981" : (f.faltaToken ? "#ef4444" : "#f59e0b")};">
+                <div class="cons-lote-row-mob" style="border-left-color:${f.sinPrecio ? "#f59e0b" : (f.completo ? "#10b981" : (f.faltaToken ? "#ef4444" : "#f59e0b"))};">
                     <div class="cons-lote-row-top">
                         <div>
                             <strong>${esc17(t.pacienteNombre)}</strong>
                             <small style="display:block; color:var(--ink-500);">${esc17(t.fecha)} (Trab: ${esc17(formatearMesYM17(f.mesTrabajo))}) • ${esc17(mutCorta)}</small>
                         </div>
-                        <button type="button" class="btn btn-ghost btn-sm" style="min-height:26px; padding:0 7px;" onclick="abrirModalDetalleCobroTurno17(${t.id})">⚙️</button>
+                        <button type="button" class="btn ${f.sinPrecio ? "btn-primary" : "btn-secondary"} btn-sm" style="min-height:28px; font-size:0.72rem; padding:0 9px;" onclick="abrirModalDetalleCobroTurno17(${t.id})">
+                            ${f.sinPrecio ? "💲 Cargar precio" : "✏️ Cobrar / Editar"}
+                        </button>
                     </div>
                     <div style="display:flex; gap:0.32rem; flex-wrap:wrap; align-items:center;">
                         ${!f.esPart ? `
@@ -5610,6 +5551,8 @@ function limpiarTodoElSistema() {
                                 <span>🔑 Token</span>
                             </label>
                         ` : ""}
+                        ${f.sinPrecio ? `<span class="badge badge-warn">⚠️ Falta cargar precio ($0)</span>` : ""}
+                        ${f.esSinCargo ? `<span class="badge badge-celeste">🎁 Sin cargo</span>` : ""}
                         ${f.montoConsultorio > 0 ? `
                             <label class="c17-check-pill ${f.cosegCobrado ? "is-ok" : "is-warn"}">
                                 <input type="checkbox" ${f.cosegCobrado ? "checked" : ""} onchange="toggleCheckCobranza17(${t.id}, 'coseguroCobrado', this.checked)">
@@ -5622,10 +5565,12 @@ function limpiarTodoElSistema() {
                                 <span>OS ${fmt17(f.valOSNeto)}</span>
                             </label>
                         ` : ""}
-                        <label class="c17-check-pill ${f.completo ? "is-done" : ""}">
-                            <input type="checkbox" ${f.completo ? "checked" : ""} onchange="toggleCobroCompleto17(${t.id}, this.checked)">
-                            <span>${f.completo ? "✓ Completo" : "Todo"}</span>
-                        </label>
+                        ${!f.sinPrecio && !f.esSinCargo ? `
+                            <label class="c17-check-pill ${f.completo ? "is-done" : ""}">
+                                <input type="checkbox" ${f.completo ? "checked" : ""} onchange="toggleCobroCompleto17(${t.id}, this.checked)">
+                                <span>${f.completo ? "Cobrado" : "Todo"}</span>
+                            </label>
+                        ` : ""}
                     </div>
                 </div>
             `;
@@ -5641,7 +5586,7 @@ function limpiarTodoElSistema() {
                             <th>🔑 Token y Presentación</th>
                             <th>💵 Coseguro / Part.</th>
                             <th>🏥 Obra Social (Neto)</th>
-                            <th style="text-align:right;">Estado / Pago</th>
+                            <th style="text-align:right;">Estado / Cobro</th>
                         </tr>
                     </thead>
                     <tbody>${filasPC}</tbody>
@@ -5664,20 +5609,22 @@ function limpiarTodoElSistema() {
                 mapa.set(k, {
                     pacId: t.pacienteId || null,
                     pac: f.pac,
+                    ultimoTurnoId: t.id,
                     nombre: t.pacienteNombre,
                     mutual: f.mut?.nombre || t.mutualNombre || "Particular",
-                    sesiones: 0, faltaTok: 0, cobrado: 0, pendCoseg: 0, pendOS: 0
+                    sesiones: 0, faltaTok: 0, sinPrecio: 0, cobrado: 0, pendCoseg: 0, pendOS: 0
                 });
             }
             const g = mapa.get(k);
             g.sesiones++;
             if (f.faltaToken) g.faltaTok++;
+            if (f.sinPrecio) g.sinPrecio++;
             g.cobrado += f.totalCobradoReal;
             g.pendCoseg += f.pendConsultorio;
             g.pendOS += f.pendOSNeto;
         });
 
-        const lista = Array.from(mapa.values()).sort((a, b) => (b.pendCoseg + b.pendOS) - (a.pendCoseg + a.pendOS));
+        const lista = Array.from(mapa.values()).sort((a, b) => (b.pendCoseg + b.pendOS) - (a.pendCoseg + a.pendOS) || b.sinPrecio - a.sinPrecio);
 
         cont.innerHTML = `
             <div class="table-wrap">
@@ -5690,7 +5637,7 @@ function limpiarTodoElSistema() {
                             <th>Cobrado</th>
                             <th>Falta Coseg./Part.</th>
                             <th>Falta Obra Social (Neto)</th>
-                            <th>Total Falta</th>
+                            <th>Estado</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -5701,6 +5648,11 @@ function limpiarTodoElSistema() {
                             const txtCupo = !cupo || cupo.esParticular
                                 ? `<small style="color:var(--ink-400);">Particular</small>`
                                 : `<span class="badge ${cupo.excedidoMes || cupo.excedidoAnio ? "badge-danger" : "badge-ok"}" style="font-size:0.68rem;">${cupo.atendidosMes}${cupo.topeMes ? `/${cupo.topeMes}` : ""} mes • ${cupo.usadasAnio}${cupo.topeAnio ? `/${cupo.topeAnio}` : ""} año</span>`;
+                            const badgeEstado = totalFalta > 0
+                                ? `<span class="badge badge-danger">Falta ${fmt17(totalFalta)}</span>`
+                                : g.sinPrecio > 0
+                                ? `<span class="badge badge-warn">⚠️ ${g.sinPrecio} sin precio</span>`
+                                : `<span class="badge badge-ok">Al día ✓</span>`;
                             return `
                                 <tr>
                                     <td><strong>${esc17(g.nombre)}</strong><br><small style="color:var(--ink-500);">${esc17(g.mutual)}</small></td>
@@ -5709,8 +5661,9 @@ function limpiarTodoElSistema() {
                                     <td style="color:#059669; font-weight:800;">${fmt17(g.cobrado)}</td>
                                     <td>${g.pendCoseg > 0 ? `<b style="color:#b91c1c;">${fmt17(g.pendCoseg)}</b>` : "$0"}</td>
                                     <td>${g.pendOS > 0 ? `<b style="color:#b45309;">${fmt17(g.pendOS)}</b>` : "$0"}</td>
-                                    <td><span class="badge ${totalFalta > 0 ? "badge-danger" : "badge-ok"}">${totalFalta > 0 ? fmt17(totalFalta) : "Al día ✓"}</span></td>
-                                    <td style="text-align:right;">
+                                    <td>${badgeEstado}</td>
+                                    <td style="text-align:right; white-space:nowrap;">
+                                        ${g.sesiones === 1 ? `<button type="button" class="btn btn-primary btn-sm" style="margin-right:4px;" onclick="abrirModalDetalleCobroTurno17(${g.ultimoTurnoId})">💲 Cobrar / Editar</button>` : ""}
                                         ${g.pacId ? `<button type="button" class="btn btn-ghost btn-sm" onclick="verSesionesDePacienteEnCob17(${g.pacId})">Ver →</button>` : ""}
                                     </td>
                                 </tr>
@@ -5722,6 +5675,93 @@ function limpiarTodoElSistema() {
         `;
     }
 
+    function renderCobSubMutuales17(cont, db, regs) {
+        if (!regs.length) {
+            cont.innerHTML = `<div class="empty-box" style="padding:1.25rem;">Sin prestaciones para agrupar por mutual y mes de trabajo.</div>`;
+            return;
+        }
+        const mapa = new Map();
+        regs.forEach(t => {
+            const f = analizarFinanzasTurno17(db, t);
+            const mutId = f.mut?.id || t.mutualId || "part";
+            const k = `${mutId}__${f.mesTrabajo}`;
+            if (!mapa.has(k)) {
+                mapa.set(k, {
+                    mutId, mut: f.mut,
+                    nombreMut: f.mut?.nombre || t.mutualNombre || "Particular",
+                    esPart: f.esPart, mesTrabajo: f.mesTrabajo,
+                    sesiones: 0, sinTok: 0, sinPrecio: 0, brutoOS: 0, descCol: 0,
+                    netoOSCobrado: 0, netoOSPend: 0, cosegPend: 0, sesPendOS: 0,
+                    esp: t.especialidad
+                });
+            }
+            const g = mapa.get(k);
+            g.sesiones++;
+            if (f.faltaToken) g.sinTok++;
+            if (f.sinPrecio) g.sinPrecio++;
+            g.brutoOS += f.valOSBruto;
+            g.descCol += f.descMonto;
+            g.netoOSCobrado += f.cobradoOSNeto;
+            g.netoOSPend += f.pendOSNeto;
+            g.cosegPend += f.pendConsultorio;
+            if (f.faltaOS) g.sesPendOS++;
+        });
+
+        const lista = Array.from(mapa.values()).sort((a, b) => b.mesTrabajo.localeCompare(a.mesTrabajo) || b.netoOSPend - a.netoOSPend || b.sinPrecio - a.sinPrecio);
+
+        cont.innerHTML = `
+            <div class="table-wrap">
+                <table class="app-table" style="font-size:0.79rem;">
+                    <thead>
+                        <tr>
+                            <th>Obra Social / Regla</th>
+                            <th>Mes Trabajado</th>
+                            <th>Sesiones</th>
+                            <th>Bruto OS / Desc. Col.</th>
+                            <th>OS Cobrado (Neto)</th>
+                            <th>Estado OS</th>
+                            <th style="text-align:right;">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${lista.map(g => `
+                            <tr>
+                                <td>
+                                    <strong>${esc17(g.nombreMut)}</strong>
+                                    ${!g.esPart && g.mut ? `<br><small style="color:var(--ink-500);">📤 ${esc17(labelFrecPres17(g.mut.frecuenciaPresentacion))} • 💰 ${esc17(labelLiqMes17(g.mut.liquidacionesMes))}</small>` : ""}
+                                </td>
+                                <td><span class="badge badge-celeste">${esc17(formatearMesYM17(g.mesTrabajo))}</span></td>
+                                <td><b>${g.sesiones}</b>${g.sinTok ? ` <span class="badge badge-danger" style="font-size:0.65rem;">-${g.sinTok} tok</span>` : ""}</td>
+                                <td>${g.esPart ? "Particular" : `<b>${fmt17(g.brutoOS)}</b><br><small style="color:#b91c1c;">Col: -${fmt17(g.descCol)}</small>`}</td>
+                                <td style="color:#059669; font-weight:800;">${fmt17(g.netoOSCobrado)}</td>
+                                <td>
+                                    ${g.netoOSPend > 0
+                                        ? `<span class="badge badge-danger">${fmt17(g.netoOSPend)} (${g.sesPendOS})</span>`
+                                        : g.sinPrecio > 0
+                                        ? `<span class="badge badge-warn">⚠️ ${g.sinPrecio} sin precio</span>`
+                                        : `<span class="badge badge-ok">Cobrado ✓</span>`}
+                                    ${g.cosegPend > 0 ? `<small style="display:block; color:#b45309; margin-top:2px;">+ Coseg/Part: ${fmt17(g.cosegPend)}</small>` : ""}
+                                </td>
+                                <td style="text-align:right;">
+                                    ${!g.esPart && g.sesPendOS > 0 ? `
+                                        <button type="button" class="btn btn-ok btn-sm"
+                                            onclick="abrirModalLiquidacionMasiva17('${escJs17(g.esp)}', '${escJs17(g.mutId)}', '${escJs17(g.mesTrabajo)}')">
+                                            💰 Liquidar
+                                        </button>
+                                    ` : g.sinPrecio > 0 ? `
+                                        <button type="button" class="btn btn-primary btn-sm"
+                                            onclick="verMutualEnCob17('${escJs17(g.mutId)}', '${escJs17(g.mesTrabajo)}')">
+                                            💲 Cargar precios
+                                        </button>
+                                    ` : `<span style="color:var(--ink-400); font-size:0.74rem;">—</span>`}
+                                </td>
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
     function renderCobSubMutuales17(cont, db, regs) {
         if (!regs.length) {
             cont.innerHTML = `<div class="empty-box" style="padding:1.25rem;">Sin prestaciones para agrupar por mutual y mes de trabajo.</div>`;
@@ -5945,6 +5985,12 @@ function limpiarTodoElSistema() {
         const fin = analizarFinanzasTurno17(db, t);
         const hoy = hoy17();
 
+        if (checked && fin.sinPrecio) {
+            toast17("⚠️ Primero cargá el precio de esta sesión.");
+            abrirModalDetalleCobroTurno17(idTurno);
+            return;
+        }
+
         if (checked) {
             if (fin.montoConsultorio > 0) {
                 t.coseguroCobrado = true;
@@ -5966,8 +6012,142 @@ function limpiarTodoElSistema() {
 
         guardarDatosConsultorioCDM(db);
         sincronizarCajaDesdeTurno17(db, t);
-        toast17(checked ? "✅ Sesión marcada COMPLETA e ingresada en Caja." : "↺ Sesión reabierta como pendiente.");
+        toast17(checked ? "✅ Sesión marcada COBRADA e ingresada en Caja." : "↺ Cobro revertido: quedó pendiente.");
         refrescarVistasCobranza17();
+    };
+
+    window.revertirCobroTurno17 = function (idTurno) {
+        const db = obtenerDatosConsultorioCDM();
+        const t = (db.turnos || []).find(x => Number(x.id) === Number(idTurno));
+        if (!t) return;
+        t.coseguroCobrado = false;
+        t.mutualCobrada = false;
+        t.sinCargo = false;
+        guardarDatosConsultorioCDM(db);
+        sincronizarCajaDesdeTurno17(db, t);
+        cerrarModalConsultorioCDM();
+        toast17("↺ Cobro revertido. La sesión volvió a pendiente y se actualizó Caja.");
+        refrescarVistasCobranza17();
+    };
+    window.eliminarTurnoDesdeCobranza17 = function (idTurno) {
+        const db = obtenerDatosConsultorioCDM();
+        const t = (db.turnos || []).find(x => Number(x.id) === Number(idTurno));
+        if (!t) return;
+        const f = analizarFinanzasTurno17(db, t);
+        const avisoCaja = f.totalCobradoReal > 0
+            ? `\n\n⚠️ Esta sesión tenía ${fmt17(f.totalCobradoReal)} cobrados: también se va a borrar automáticamente de Caja.`
+            : "";
+        if (!confirm(`🗑️ ¿Eliminar la sesión de ${t.pacienteNombre} (${t.fecha})?${avisoCaja}`)) return;
+
+        db.turnos = (db.turnos || []).filter(x => Number(x.id) !== Number(idTurno));
+        guardarDatosConsultorioCDM(db);
+        window.reconstruirAsientosConsultorioEnCaja17();
+        cerrarModalConsultorioCDM();
+        toast17("🗑️ Sesión eliminada y Caja actualizada.");
+        refrescarVistasCobranza17();
+    };
+
+    window.dcCambiarMutual17 = function (mutId, esp) {
+        const db = obtenerDatosConsultorioCDM();
+        const mut = resolverMutual17(db, mutId, esp);
+        const esPart = !mut || mut.esParticular;
+
+        const bPart = document.getElementById("dcBloquePart");
+        const bOS = document.getElementById("dcBloqueOS");
+        if (bPart) bPart.classList.toggle("hidden", !esPart);
+        if (bOS) bOS.classList.toggle("hidden", esPart);
+
+        if (mut) {
+            if (esPart) {
+                const inpP = document.getElementById("dcValPart");
+                if (inpP && (Number(inpP.value) || 0) <= 0 && mut.valorParticular > 0) inpP.value = mut.valorParticular;
+            } else {
+                const inpOS = document.getElementById("dcValOS");
+                const inpCos = document.getElementById("dcValCoseg");
+                const inpPct = document.getElementById("dcOsPct");
+                if (inpOS && (Number(inpOS.value) || 0) <= 0 && mut.valorMutual > 0) inpOS.value = mut.valorMutual;
+                if (inpCos && (Number(inpCos.value) || 0) <= 0 && mut.coseguro > 0) inpCos.value = mut.coseguro;
+                if (inpPct) inpPct.value = mut.descuentoColegioPct || 0;
+            }
+        }
+        dcRecalcModal17();
+    };
+
+    window.dcTraerArancelActual17 = function (esp) {
+        const db = obtenerDatosConsultorioCDM();
+        const mutId = document.getElementById("dcMutId")?.value;
+        const mut = resolverMutual17(db, mutId, esp);
+        if (!mut) return;
+        if (mut.esParticular) {
+            const inpP = document.getElementById("dcValPart");
+            if (inpP) inpP.value = mut.valorParticular || 0;
+        } else {
+            const inpOS = document.getElementById("dcValOS");
+            const inpCos = document.getElementById("dcValCoseg");
+            const inpPct = document.getElementById("dcOsPct");
+            if (inpOS) inpOS.value = mut.valorMutual || 0;
+            if (inpCos) inpCos.value = mut.coseguro || 0;
+            if (inpPct) inpPct.value = mut.descuentoColegioPct || 0;
+        }
+        toast17(`⚡ Arancel cargado desde ${mut.nombre}.`);
+        dcRecalcModal17();
+    };
+
+    window.dcRecalcModal17 = function () {
+        const sinCargo = Boolean(document.getElementById("dcSinCargo")?.checked);
+        const wrap = document.getElementById("dcBloqueCobrosWrap");
+        if (wrap) wrap.style.display = sinCargo ? "none" : "block";
+
+        const esPart = !document.getElementById("dcBloquePart")?.classList.contains("hidden");
+        const boxRes = document.getElementById("dcResumenEstado17");
+        const boxNetoOS = document.getElementById("dcPreviewOSNeto");
+
+        if (sinCargo) {
+            if (boxRes) {
+                boxRes.style.background = "rgba(2,132,199,0.09)";
+                boxRes.style.borderColor = "rgba(2,132,199,0.35)";
+                boxRes.innerHTML = `🎁 <b>Sesión sin cargo ($0):</b> quedará cerrada sin sumar dinero a Caja.`;
+            }
+            return;
+        }
+
+        let cobrado = 0, pendiente = 0;
+
+        if (esPart) {
+            const valP = Math.max(0, Number(document.getElementById("dcValPart")?.value) || 0);
+            const cobP = Boolean(document.getElementById("dcPartCob")?.checked);
+            if (cobP) cobrado += valP;
+            else pendiente += valP;
+        } else {
+            const valCos = Math.max(0, Number(document.getElementById("dcValCoseg")?.value) || 0);
+            const cobCos = Boolean(document.getElementById("dcCosCob")?.checked);
+            const valOS = Math.max(0, Number(document.getElementById("dcValOS")?.value) || 0);
+            const pct = Math.max(0, Math.min(50, parseFloat(document.getElementById("dcOsPct")?.value) || 0));
+            const desc = Math.round(valOS * (pct / 100));
+            const netoOS = Math.max(0, valOS - desc);
+            const cobOS = Boolean(document.getElementById("dcOsCob")?.checked);
+
+            if (boxNetoOS) {
+                boxNetoOS.innerHTML = `Bruto: <b>${fmt17(valOS)}</b> − Colegio (${pct}%: <b>-${fmt17(desc)}</b>) = <b style="color:#047857;">${fmt17(netoOS)} neto a Caja</b>`;
+            }
+            if (cobCos) cobrado += valCos; else pendiente += valCos;
+            if (cobOS) cobrado += netoOS; else pendiente += netoOS;
+        }
+
+        if (!boxRes) return;
+        if (cobrado <= 0 && pendiente <= 0) {
+            boxRes.style.background = "rgba(245,158,11,0.12)";
+            boxRes.style.borderColor = "#f59e0b";
+            boxRes.innerHTML = `⚠️ <b>Sin precio cargado:</b> escribí el monto (o tocá <b>⚡ Traer arancel</b>) para registrar lo pendiente o lo cobrado.`;
+        } else if (pendiente > 0) {
+            boxRes.style.background = "rgba(239,68,68,0.08)";
+            boxRes.style.borderColor = "rgba(239,68,68,0.35)";
+            boxRes.innerHTML = `💰 Cobrado a Caja: <b style="color:#059669;">${fmt17(cobrado)}</b> • ⏳ Pendiente de cobro: <b style="color:#dc2626;">${fmt17(pendiente)}</b>`;
+        } else {
+            boxRes.style.background = "rgba(16,185,129,0.1)";
+            boxRes.style.borderColor = "rgba(16,185,129,0.4)";
+            boxRes.innerHTML = `✅ <b>Cobro completo:</b> ingresan <b style="color:#047857;">${fmt17(cobrado)}</b> a Caja • Pendiente: <b>$0</b>`;
+        }
     };
 
     window.abrirModalDetalleCobroTurno17 = function (idTurno) {
@@ -5976,82 +6156,218 @@ function limpiarTodoElSistema() {
         if (!t) return;
         const f = analizarFinanzasTurno17(db, t);
         const hoy = hoy17();
+        const mutualesEsp = (db.mutuales || [])
+            .filter(m => mismaEsp17(m.especialidad, t.especialidad))
+            .map(m => normalizarMutual17(m, db, t.especialidad));
+        const mutSelId = f.mut?.id || mutualesEsp[0]?.id || "";
+        const tieneAlgunCobro = Boolean(t.coseguroCobrado || t.mutualCobrada || t.sinCargo);
 
         const modal = asegurarModal17();
         modal.innerHTML = `
-            <div class="modal-window" style="max-width:580px;">
+            <div class="modal-window" style="max-width:600px;">
                 <div class="modal-top">
                     <div>
-                        <span class="badge badge-celeste">💳 DETALLE DE COBRO Y LIQUIDACIÓN</span>
-                        <h3 style="margin-top:4px;">${esc17(t.pacienteNombre)} — Trab: ${esc17(t.fecha)}</h3>
+                        <span class="badge badge-celeste">💲 CARGAR PRECIO Y COBRO</span>
+                        <h3 style="margin-top:4px;">${esc17(t.pacienteNombre)} — ${esc17(t.fecha)}</h3>
                     </div>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="cerrarModalConsultorioCDM()">✕</button>
                 </div>
 
                 <form onsubmit="guardarDetalleCobroTurno17(event, ${t.id})">
-                    ${!f.esPart ? `
-                        <div style="background:var(--surface-subtle); border:1px solid var(--line); border-radius:12px; padding:0.7rem; margin-bottom:0.65rem;">
-                            <strong style="font-size:0.78rem; display:block; margin-bottom:0.45rem;">🔑 Token y Presentación (${esc17(f.mut?.nombre || t.mutualNombre)})</strong>
+                    <!-- CONVENIO / MODALIDAD + BOTÓN TRAER ARANCEL -->
+                    <div style="display:flex; gap:0.5rem; align-items:flex-end; flex-wrap:wrap; margin-bottom:0.65rem;">
+                        <div class="field" style="flex:1; min-width:210px;">
+                            <label>Obra Social / Modalidad de la sesión</label>
+                            <select id="dcMutId" onchange="dcCambiarMutual17(this.value, '${escJs17(t.especialidad)}')">
+                                ${mutualesEsp.map(m => `<option value="${esc17(m.id)}" ${m.id === mutSelId ? "selected" : ""}>${esc17(m.nombre)}</option>`).join("")}
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" style="min-height:38px;" onclick="dcTraerArancelActual17('${escJs17(t.especialidad)}')" title="Completa automáticamente con el precio guardado en Obras Sociales y Precios">
+                            ⚡ Traer arancel
+                        </button>
+                    </div>
+
+                    <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.79rem; font-weight:700; margin-bottom:0.7rem; cursor:pointer; color:var(--ink-700);">
+                        <input type="checkbox" id="dcSinCargo" ${t.sinCargo ? "checked" : ""} style="width:16px; height:16px; min-height:auto;" onchange="dcRecalcModal17()">
+                        🎁 Sesión sin cargo / cortesía ($0)
+                    </label>
+
+                    <div id="dcBloqueCobrosWrap">
+                        <!-- BLOQUE PARTICULAR -->
+                        <div id="dcBloquePart" class="${f.esPart ? "" : "hidden"}" style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.32); border-radius:14px; padding:0.8rem; margin-bottom:0.7rem;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.55rem;">
+                                <strong style="font-size:0.84rem;">💵 Sesión Particular</strong>
+                                <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.82rem; font-weight:800; color:#047857; cursor:pointer;">
+                                    <input type="checkbox" id="dcPartCob" ${t.coseguroCobrado ? "checked" : ""} style="width:17px; height:17px; min-height:auto; accent-color:#10b981;" onchange="dcRecalcModal17()">
+                                    ✅ Ya me pagó
+                                </label>
+                            </div>
                             <div class="grid-3">
-                                <div class="field"><label>Código Token / Orden</label><input type="text" id="dcTok" value="${esc17(t.token || "")}"></div>
-                                <div class="field"><label>Mes Presentación</label><input type="month" id="dcMesPres" value="${t.mesPresentacion || f.mesTrabajo}"></div>
-                                <div class="field" style="justify-content:flex-end;">
-                                    <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer; margin-top:18px;">
-                                        <input type="checkbox" id="dcPres" ${t.presentado ? "checked" : ""} style="width:16px; height:16px; min-height:auto;"> Presentado
+                                <div class="field"><label>Precio Sesión ($)</label><input type="number" id="dcValPart" min="0" step="100" value="${Number(t.valorParticular) || 0}" oninput="dcRecalcModal17()"></div>
+                                <div class="field"><label>Fecha de Pago</label><input type="date" id="dcPartFec" value="${t.fechaPagoCoseguro || t.fecha || hoy}"></div>
+                                <div class="field"><label>Medio de Pago</label>
+                                    <select id="dcPartMed">${MEDIOS_CAJA_17.map(m => `<option ${((t.medioPagoCoseguro || "Efectivo") === m) ? "selected" : ""}>${m}</option>`).join("")}</select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BLOQUE OBRA SOCIAL -->
+                        <div id="dcBloqueOS" class="${f.esPart ? "hidden" : ""}">
+                            <!-- 1) COSEGURO DEL PACIENTE -->
+                            <div style="background:rgba(16,185,129,0.07); border:1px solid rgba(16,185,129,0.3); border-radius:13px; padding:0.75rem; margin-bottom:0.65rem;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+                                    <strong style="font-size:0.82rem;">💵 Coseguro / Plus (lo que paga el paciente)</strong>
+                                    <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.8rem; font-weight:800; color:#047857; cursor:pointer;">
+                                        <input type="checkbox" id="dcCosCob" ${t.coseguroCobrado ? "checked" : ""} style="width:16px; height:16px; min-height:auto; accent-color:#10b981;" onchange="dcRecalcModal17()">
+                                        ✅ Cobrado al paciente
                                     </label>
                                 </div>
+                                <div class="grid-3">
+                                    <div class="field"><label>Monto Coseguro ($)</label><input type="number" id="dcValCoseg" min="0" step="100" value="${Number(t.coseguro) || 0}" oninput="dcRecalcModal17()"></div>
+                                    <div class="field"><label>Fecha de Pago</label><input type="date" id="dcCosFec" value="${t.fechaPagoCoseguro || t.fecha || hoy}"></div>
+                                    <div class="field"><label>Medio de Pago</label>
+                                        <select id="dcCosMed">${MEDIOS_CAJA_17.map(m => `<option ${((t.medioPagoCoseguro || "Efectivo") === m) ? "selected" : ""}>${m}</option>`).join("")}</select>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    ` : ""}
 
-                    ${f.montoConsultorio > 0 ? `
-                        <div style="background:rgba(16,185,129,0.07); border:1px solid rgba(16,185,129,0.3); border-radius:12px; padding:0.7rem; margin-bottom:0.65rem;">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.45rem;">
-                                <strong style="font-size:0.79rem;">💵 ${f.esPart ? "Sesión Particular" : "Coseguro"} (${fmt17(f.montoConsultorio)})</strong>
-                                <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.79rem; font-weight:800; cursor:pointer;">
-                                    <input type="checkbox" id="dcCosCob" ${t.coseguroCobrado ? "checked" : ""} style="width:16px; height:16px; min-height:auto;"> Cobrado
-                                </label>
+                            <!-- 2) PAGO DE LA OBRA SOCIAL -->
+                            <div style="background:rgba(2,132,199,0.07); border:1px solid rgba(2,132,199,0.3); border-radius:13px; padding:0.75rem; margin-bottom:0.65rem;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+                                    <strong style="font-size:0.82rem;">🏥 Honorario Obra Social (lo que paga la mutual)</strong>
+                                    <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.8rem; font-weight:800; color:#0369a1; cursor:pointer;">
+                                        <input type="checkbox" id="dcOsCob" ${t.mutualCobrada ? "checked" : ""} style="width:16px; height:16px; min-height:auto; accent-color:#0284c7;" onchange="dcRecalcModal17()">
+                                        ✅ Obra Social cobrada
+                                    </label>
+                                </div>
+                                <div class="grid-2" style="margin-bottom:0.48rem;">
+                                    <div class="field"><label>Valor Obra Social Bruto ($)</label><input type="number" id="dcValOS" min="0" step="100" value="${Number(t.valorMutual) || 0}" oninput="dcRecalcModal17()"></div>
+                                    <div class="field"><label>% Descuento Colegio</label><input type="number" id="dcOsPct" min="0" max="50" step="0.1" value="${f.descPct}" oninput="dcRecalcModal17()"></div>
+                                </div>
+                                <div class="grid-3">
+                                    <div class="field"><label>Fecha Cobro (Caja)</label><input type="date" id="dcOsFec" value="${t.fechaPagoMutual || hoy}"></div>
+                                    <div class="field"><label>Liquidación</label>
+                                        <select id="dcOsLiq">${TIPOS_LIQ_PAGO.map(l => `<option ${((t.liquidacionRef || TIPOS_LIQ_PAGO[0]) === l) ? "selected" : ""}>${l}</option>`).join("")}</select>
+                                    </div>
+                                    <div class="field"><label>Medio</label>
+                                        <select id="dcOsMed">${MEDIOS_CAJA_17.map(m => `<option ${((t.medioPagoMutual || "Transferencia") === m) ? "selected" : ""}>${m}</option>`).join("")}</select>
+                                    </div>
+                                </div>
+                                <small id="dcPreviewOSNeto" style="display:block; margin-top:5px; color:var(--ink-600);"></small>
                             </div>
-                            <div class="grid-2">
-                                <div class="field"><label>Fecha Real de Pago</label><input type="date" id="dcCosFec" value="${t.fechaPagoCoseguro || t.fecha || hoy}"></div>
-                                <div class="field"><label>Medio de Pago</label>
-                                    <select id="dcCosMed">${MEDIOS_CAJA_17.map(m => `<option ${((t.medioPagoCoseguro || "Efectivo") === m) ? "selected" : ""}>${m}</option>`).join("")}</select>
+
+                            <!-- 3) TOKEN Y PRESENTACIÓN -->
+                            <div style="background:var(--surface-subtle); border:1px solid var(--line); border-radius:12px; padding:0.65rem; margin-bottom:0.7rem;">
+                                <div class="grid-3">
+                                    <div class="field"><label>🔑 Código Token / Orden</label><input type="text" id="dcTok" value="${esc17(t.token || "")}" placeholder="Opcional"></div>
+                                    <div class="field"><label>Mes Presentación</label><input type="month" id="dcMesPres" value="${t.mesPresentacion || f.mesTrabajo}"></div>
+                                    <div class="field" style="justify-content:flex-end;">
+                                        <label style="display:flex; align-items:center; gap:0.4rem; cursor:pointer; margin-top:18px; font-size:0.78rem; font-weight:700;">
+                                            <input type="checkbox" id="dcPres" ${t.presentado ? "checked" : ""} style="width:16px; height:16px; min-height:auto;"> Presentado
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    ` : ""}
+                    </div>
 
-                    ${!f.esPart && f.valOSBruto > 0 ? `
-                        <div style="background:rgba(2,132,199,0.07); border:1px solid rgba(2,132,199,0.3); border-radius:12px; padding:0.7rem; margin-bottom:0.75rem;">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.45rem;">
-                                <strong style="font-size:0.79rem;">🏥 Liquidación Obra Social (Bruto ${fmt17(f.valOSBruto)})</strong>
-                                <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.79rem; font-weight:800; cursor:pointer;">
-                                    <input type="checkbox" id="dcOsCob" ${t.mutualCobrada ? "checked" : ""} style="width:16px; height:16px; min-height:auto;"> Cobrada
-                                </label>
-                            </div>
-                            <div class="grid-2" style="margin-bottom:0.5rem;">
-                                <div class="field"><label>Fecha Real de Cobro (Caja)</label><input type="date" id="dcOsFec" value="${t.fechaPagoMutual || hoy}"></div>
-                                <div class="field"><label>Liquidación</label>
-                                    <select id="dcOsLiq">${TIPOS_LIQ_PAGO.map(l => `<option ${((t.liquidacionRef || TIPOS_LIQ_PAGO[0]) === l) ? "selected" : ""}>${l}</option>`).join("")}</select>
-                                </div>
-                            </div>
-                            <div class="grid-2">
-                                <div class="field"><label>% Descuento Colegio</label><input type="number" id="dcOsPct" min="0" max="50" step="0.1" value="${f.descPct}"></div>
-                                <div class="field"><label>Medio de Ingreso</label>
-                                    <select id="dcOsMed">${MEDIOS_CAJA_17.map(m => `<option ${((t.medioPagoMutual || "Transferencia") === m) ? "selected" : ""}>${m}</option>`).join("")}</select>
-                                </div>
-                            </div>
-                            <small style="display:block; margin-top:4px; color:var(--ink-600);">
-                                Mes trabajado: <b>${esc17(formatearMesYM17(f.mesTrabajo))}</b> • Neto estimado a Caja: <b>${fmt17(f.valOSNeto)}</b>
-                            </small>
-                        </div>
-                    ` : ""}
+                    <div id="dcResumenEstado17" class="c17-neto-preview" style="margin-bottom:0.75rem;"></div>
 
-                    <button type="submit" class="btn btn-primary" style="width:100%;">💾 Guardar y Actualizar Caja</button>
+                    <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                        <button type="submit" class="btn btn-primary" style="flex:1;">💾 Guardar Montos y Cobro</button>
+                        ${tieneAlgunCobro ? `<button type="button" class="btn btn-warn" onclick="revertirCobroTurno17(${t.id})">↺ Revertir cobro</button>` : ""}
+                        <button type="button" class="btn btn-danger" onclick="eliminarTurnoDesdeCobranza17(${t.id})">🗑️ Eliminar sesión</button>
+                    </div>
                 </form>
             </div>
         `;
         modal.classList.remove("hidden");
+        dcRecalcModal17();
+    };
+
+    window.guardarDetalleCobroTurno17 = function (e, idTurno) {
+        e.preventDefault();
+        const db = obtenerDatosConsultorioCDM();
+        const t = (db.turnos || []).find(x => Number(x.id) === Number(idTurno));
+        if (!t) return;
+
+        const sinCargo = Boolean(document.getElementById("dcSinCargo")?.checked);
+        const mutId = document.getElementById("dcMutId")?.value || t.mutualId;
+        const mut = resolverMutual17(db, mutId, t.especialidad);
+        const esPart = !mut || mut.esParticular;
+
+        t.mutualId = mutId;
+        t.mutualNombre = mut ? mut.nombre : "Particular";
+        t.sinCargo = sinCargo;
+
+        if (sinCargo) {
+            t.valorParticular = 0;
+            t.coseguro = 0;
+            t.valorMutual = 0;
+            t.coseguroCobrado = false;
+            t.mutualCobrada = false;
+        } else if (esPart) {
+            const valPart = Math.max(0, Number(document.getElementById("dcValPart")?.value) || 0);
+            const cobPart = Boolean(document.getElementById("dcPartCob")?.checked);
+            if (cobPart && valPart <= 0) {
+                alert("⚠️ Para marcar la sesión como cobrada primero ingresá un precio mayor a $0 (o tildá 'Sesión sin cargo').");
+                return;
+            }
+            t.valorParticular = valPart;
+            t.coseguro = 0;
+            t.valorMutual = 0;
+            t.coseguroCobrado = cobPart;
+            t.mutualCobrada = false;
+            t.fechaPagoCoseguro = document.getElementById("dcPartFec")?.value || t.fecha || hoy17();
+            t.medioPagoCoseguro = document.getElementById("dcPartMed")?.value || "Efectivo";
+        } else {
+            const valCoseg = Math.max(0, Number(document.getElementById("dcValCoseg")?.value) || 0);
+            const valOS = Math.max(0, Number(document.getElementById("dcValOS")?.value) || 0);
+            const cobCos = Boolean(document.getElementById("dcCosCob")?.checked);
+            const cobOS = Boolean(document.getElementById("dcOsCob")?.checked);
+
+            if (cobCos && valCoseg <= 0) {
+                alert("⚠️ Para marcar el coseguro como cobrado ingresá un monto de coseguro mayor a $0.");
+                return;
+            }
+            if (cobOS && valOS <= 0) {
+                alert("⚠️ Para marcar la Obra Social como cobrada ingresá un valor de Obra Social mayor a $0.");
+                return;
+            }
+
+            t.valorParticular = 0;
+            t.coseguro = valCoseg;
+            t.valorMutual = valOS;
+            t.coseguroCobrado = cobCos;
+            t.fechaPagoCoseguro = document.getElementById("dcCosFec")?.value || t.fecha || hoy17();
+            t.medioPagoCoseguro = document.getElementById("dcCosMed")?.value || "Efectivo";
+
+            t.mutualCobrada = cobOS;
+            t.fechaPagoMutual = document.getElementById("dcOsFec")?.value || hoy17();
+            t.mesCobroMutual = t.fechaPagoMutual.slice(0, 7);
+            t.liquidacionRef = document.getElementById("dcOsLiq")?.value || TIPOS_LIQ_PAGO[0];
+            t.descuentoColegioPct = Math.max(0, Math.min(50, parseFloat(document.getElementById("dcOsPct")?.value) || 0));
+            t.medioPagoMutual = document.getElementById("dcOsMed")?.value || "Transferencia";
+
+            t.token = (document.getElementById("dcTok")?.value || "").trim();
+            if (t.token) t.tokenEntregado = true;
+            t.presentado = Boolean(document.getElementById("dcPres")?.checked);
+            t.mesPresentacion = document.getElementById("dcMesPres")?.value || "";
+        }
+
+        guardarDatosConsultorioCDM(db);
+        sincronizarCajaDesdeTurno17(db, t);
+        cerrarModalConsultorioCDM();
+
+        const finPost = analizarFinanzasTurno17(db, t);
+        if (finPost.sinPrecio) {
+            toast17("⚠️ Guardado sin precio todavía (figura como 'Sin precio').");
+        } else if (finPost.completo) {
+            toast17("✅ Cobro guardado y sincronizado con Caja.");
+        } else {
+            toast17(`💾 Precios guardados. Pendiente de cobro: ${fmt17(finPost.totalPendienteReal)}.`);
+        }
+        refrescarVistasCobranza17();
     };
 
     window.guardarDetalleCobroTurno17 = function (e, idTurno) {

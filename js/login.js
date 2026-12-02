@@ -10612,13 +10612,131 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         });
     };
 
+   // -------------------------------------------------------------------------
+    // 22.3 MODAL RÁPIDO EN VIVO "🎨 FOTO Y COLORES" (ADENTRO DE LA APP, SIN RECARGAR)
     // -------------------------------------------------------------------------
-    // 22.3 MODAL RÁPIDO EN VIVO "🎨 COLORES" (ADENTRO DE LA APP, SIN RECARGAR)
+
     // -------------------------------------------------------------------------
+    // 22.3 MODAL RÁPIDO EN VIVO "🎨 FOTO Y COLORES" (ADENTRO DE LA APP, SIN RECARGAR)
+    // -------------------------------------------------------------------------
+
+    let __fotoPerfilTemp22 = undefined; // undefined = sin cambios, "" = quitar foto, "data:image/..." = nueva foto
+
+    function esComercioPrincipalCDM22() {
+        const clave = typeof obtenerClaveClubActivoCDM === "function"
+            ? obtenerClaveClubActivoCDM()
+            : (sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
+        return clave === "cdm_adelia_maria_principal";
+    }
+
+    function esLogoGenericoCDM22(src) {
+        const s = String(src || "").trim().toLowerCase();
+        return !s || s === "logo.png" || s.endsWith("/logo.png") || s.includes("img/logo.png");
+    }
+
+    function generarAvatarInicialesSVG22(lic) {
+        const nombre = String(lic?.nombreEntidad || "Perfil").trim();
+        const palabras = nombre.split(/\s+/).filter(Boolean);
+        const iniciales = palabras.length >= 2
+            ? (palabras[0][0] + palabras[1][0]).toUpperCase()
+            : (nombre.slice(0, 2).toUpperCase() || "PR");
+        const color = (lic?.temaMarca?.primario && /^#[0-9a-fA-F]{6}$/.test(lic.temaMarca.primario))
+            ? lic.temaMarca.primario
+            : "#0284c7";
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240"><rect width="240" height="240" rx="120" fill="${color}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Poppins, Arial, sans-serif" font-size="88" font-weight="700">${iniciales}</text></svg>`;
+        return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    }
+
+    function obtenerFallbackFoto22(lic) {
+        return esComercioPrincipalCDM22() ? "/img/logo.png" : generarAvatarInicialesSVG22(lic);
+    }
+
+    function obtenerFotoPerfilActual22(lic) {
+        const cfg = lic || obtenerLicenciaConfigCDM() || {};
+        const esCDM = esComercioPrincipalCDM22();
+        const candidatas = [
+            cfg.fotoPerfil,
+            cfg.logoUrl,
+            cfg.logo,
+            cfg.logoBase64,
+            cfg.logoDataUrl,
+            cfg.logoPersonalizado,
+            cfg.avatar
+        ];
+        for (const c of candidatas) {
+            if (!c || typeof c !== "string") continue;
+            if (!esCDM && esLogoGenericoCDM22(c)) continue;
+            return c;
+        }
+        const imgSide = document.querySelector(".sidebar-brand img")?.getAttribute("src") || "";
+        if (imgSide && !imgSide.startsWith("data:image/svg+xml") && (esCDM || !esLogoGenericoCDM22(imgSide))) {
+            return imgSide;
+        }
+        return "";
+    }
+
+    function aplicarFotoPerfilComercio22(fotoForzada) {
+        const lic = obtenerLicenciaConfigCDM() || {};
+        const foto = typeof fotoForzada === "string" ? fotoForzada : obtenerFotoPerfilActual22(lic);
+        const srcFinal = (foto && (esComercioPrincipalCDM22() || !esLogoGenericoCDM22(foto)))
+            ? foto
+            : obtenerFallbackFoto22(lic);
+
+        document.querySelectorAll(".sidebar-brand img, #cdmMobileBrandAvatar").forEach(img => {
+            if (img.getAttribute("src") !== srcFinal) {
+                img.setAttribute("src", srcFinal);
+            }
+        });
+    }
+
+    window.procesarFotoPerfilTitular22 = function (input) {
+        const file = input?.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+            const img = new Image();
+            img.onload = function () {
+                const size = 320;
+                const canvas = document.createElement("canvas");
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext("2d");
+
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, size, size);
+
+                const lado = Math.min(img.width, img.height);
+                const sx = (img.width - lado) / 2;
+                const sy = img.height > img.width ? (img.height - lado) * 0.25 : 0;
+
+                ctx.drawImage(img, sx, sy, lado, lado, 0, 0, size, size);
+                const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+
+                __fotoPerfilTemp22 = dataUrl;
+                const prev = document.getElementById("previewFotoMarca22");
+                if (prev) prev.src = dataUrl;
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    };
+
+    window.restaurarFotoPerfilTitular22 = function () {
+        const lic = obtenerLicenciaConfigCDM() || {};
+        __fotoPerfilTemp22 = "";
+        const prev = document.getElementById("previewFotoMarca22");
+        if (prev) prev.src = obtenerFallbackFoto22(lic);
+        const inp = document.getElementById("inpFotoMarca22");
+        if (inp) inp.value = "";
+    };
 
     window.abrirModalColoresRapidoComercio22 = function () {
         const lic = obtenerLicenciaConfigCDM();
         const temaActual = normalizarTemaMarca(lic);
+        const fotoActual = obtenerFotoPerfilActual22(lic) || obtenerFallbackFoto22(lic);
+        __fotoPerfilTemp22 = undefined;
+
         let modal = document.getElementById("modalColoresMarca22");
         if (!modal) {
             modal = document.createElement("div");
@@ -10632,17 +10750,39 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
                 <div class="modal-top">
                     <div>
                         <span class="badge badge-celeste">🎨 IDENTIDAD VISUAL</span>
-                        <h3 style="margin-top:4px; color:var(--ink-900);">Colores de ${lic.nombreEntidad || "este Comercio"}</h3>
+                        <h3 style="margin-top:4px; color:var(--ink-900);">Perfil y Colores de ${lic.nombreEntidad || "este Comercio"}</h3>
                     </div>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="cancelarModalColores22()">✕</button>
                 </div>
+
+                <!-- BLOQUE FOTO DE PERFIL / LOGO -->
+                <div style="display:flex; align-items:center; gap:1rem; padding:0.9rem 1rem; background:var(--surface-subtle); border:1px solid var(--line-strong); border-radius:16px; margin-bottom:1rem; flex-wrap:wrap;">
+                    <img id="previewFotoMarca22" src="${fotoActual}" alt="Foto de perfil"
+                        style="width:78px; height:78px; border-radius:50%; object-fit:cover; object-position:center 20%; background:#ffffff; border:2.5px solid var(--cdm-500); flex-shrink:0;">
+                    <div style="flex:1; min-width:180px;">
+                        <strong style="display:block; font-size:0.88rem; color:var(--ink-900);">Foto de perfil o logo</strong>
+                        <small style="display:block; font-size:0.74rem; color:var(--ink-500); margin-bottom:0.55rem;">
+                            Se ajusta sola al círculo y se actualiza en PC y celular.
+                        </small>
+                        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                                <i class="ri-image-add-line"></i> Elegir foto
+                                <input type="file" id="inpFotoMarca22" accept="image/*" style="display:none;" onchange="procesarFotoPerfilTitular22(this)">
+                            </label>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="restaurarFotoPerfilTitular22()">
+                                <i class="ri-refresh-line"></i> Quitar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <p style="font-size:0.81rem; color:var(--ink-500); margin-bottom:0.85rem;">
                     Elegí una paleta rápida o un color exacto. Los cambios se previsualizan en vivo manteniendo intacto el Modo Día y Modo Noche.
                 </p>
                 ${construirHtmlControlesColor("liveBrand22", temaActual, true)}
                 <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:1rem;">
                     <button type="button" class="btn btn-ghost" onclick="cancelarModalColores22()">Cancelar</button>
-                    <button type="button" class="btn btn-primary" onclick="guardarColoresRapidoComercio22()">💾 Guardar Colores</button>
+                    <button type="button" class="btn btn-primary" onclick="guardarColoresRapidoComercio22()">💾 Guardar Cambios</button>
                 </div>
             </div>
         `;
@@ -10650,6 +10790,7 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
     };
 
     window.cancelarModalColores22 = function () {
+        __fotoPerfilTemp22 = undefined;
         document.getElementById("modalColoresMarca22")?.classList.add("hidden");
         aplicarColoresMarcaComercio22();
     };
@@ -10663,10 +10804,32 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
 
         const lic = obtenerLicenciaConfigCDM();
         lic.temaMarca = temaNuevo;
+
+        if (__fotoPerfilTemp22 !== undefined) {
+            lic.fotoPerfil = __fotoPerfilTemp22;
+            lic.logoUrl = __fotoPerfilTemp22;
+            lic.logo = __fotoPerfilTemp22;
+            if (!__fotoPerfilTemp22) {
+                delete lic.logoBase64;
+                delete lic.logoDataUrl;
+                delete lic.logoPersonalizado;
+            }
+        }
+
         guardarLicenciaConfigCDM(lic);
         aplicarColoresMarcaComercio22(temaNuevo);
+        aplicarFotoPerfilComercio22(__fotoPerfilTemp22 !== undefined ? __fotoPerfilTemp22 : undefined);
 
         const clave = obtenerClaveClubActivoCDM();
+
+        try {
+            const mapa = JSON.parse(localStorage.getItem(STORAGE_MAPA_CLUBES_KEY) || "{}");
+            if (mapa[clave]) {
+                mapa[clave].licenciaConfig = { ...(mapa[clave].licenciaConfig || {}), ...lic };
+                localStorage.setItem(STORAGE_MAPA_CLUBES_KEY, JSON.stringify(mapa));
+            }
+        } catch {}
+
         if (window.location.protocol !== "file:") {
             try {
                 const respEst = await fetch(`/api/cdm/estado?club=${encodeURIComponent(clave)}`);
@@ -10683,15 +10846,41 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
             } catch {}
         }
 
+        __fotoPerfilTemp22 = undefined;
         document.getElementById("modalColoresMarca22")?.classList.add("hidden");
-        if (typeof mostrarToast === "function") mostrarToast("🎨 Colores del comercio guardados.");
+        if (typeof mostrarToast === "function") mostrarToast("🎨 Foto y colores del comercio guardados.");
     };
 
-    // Agregar botón "🎨 Colores" en la barra superior (nav-ui.js lo acomoda prolijo dentro de "Más")
+    function inyectarBotonCamaraPerfil22(sesion) {
+        const ses = sesion || (typeof obtenerSesionActivaCDM === "function" ? obtenerSesionActivaCDM() : null);
+        if (!ses || ses.rol !== "admin" || ses.nivelAdmin === "staff") return;
+
+        const brand = document.querySelector(".sidebar-brand");
+        if (!brand || document.getElementById("btnEditarFotoSidebar22")) return;
+
+        const btnCam = document.createElement("button");
+        btnCam.type = "button";
+        btnCam.id = "btnEditarFotoSidebar22";
+        btnCam.className = "sidebar-cam-edit-btn";
+        btnCam.title = "Cambiar foto de perfil o colores";
+        btnCam.innerHTML = `<i class="ri-pencil-line"></i><span>Personalizar</span>`;
+        btnCam.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof alternarSidebarMovil === "function") alternarSidebarMovil(true);
+            abrirModalColoresRapidoComercio22();
+        };
+        brand.appendChild(btnCam);
+    }
+
+    // Agregar botón "🎨 Foto y Colores" en la barra superior (nav-ui.js lo acomoda prolijo dentro de "Más")
     const _origBarraTop22 = inyectarBarraSesionTopbar;
     inyectarBarraSesionTopbar = function (sesion) {
         _origBarraTop22.apply(this, arguments);
         if (!sesion || sesion.rol !== "admin" || sesion.nivelAdmin === "staff") return;
+
+        inyectarBotonCamaraPerfil22(sesion);
+
         const barra = document.getElementById("cdmBarraSesionActiva");
         if (!barra || document.getElementById("btnColoresMarcaTopbar22")) return;
 
@@ -10699,17 +10888,24 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         btn.type = "button";
         btn.id = "btnColoresMarcaTopbar22";
         btn.className = "btn btn-ghost btn-sm";
-        btn.title = "Personalizar colores de marca de este comercio";
+        btn.title = "Personalizar foto de perfil y colores de este comercio";
         btn.onclick = abrirModalColoresRapidoComercio22;
-        btn.innerHTML = `<i class="ri-palette-line"></i> Colores`;
+        btn.innerHTML = `<i class="ri-palette-line"></i> Foto y Colores`;
         barra.insertBefore(btn, barra.lastElementChild);
     };
 
     // Aplicar apenas carga el script y al terminar el DOM
     aplicarColoresMarcaComercio22();
+    aplicarFotoPerfilComercio22();
     document.addEventListener("DOMContentLoaded", () => {
         aplicarColoresMarcaComercio22();
-        setTimeout(aplicarColoresMarcaComercio22, 180);
+        aplicarFotoPerfilComercio22();
+        inyectarBotonCamaraPerfil22();
+        setTimeout(() => {
+            aplicarColoresMarcaComercio22();
+            aplicarFotoPerfilComercio22();
+            inyectarBotonCamaraPerfil22();
+        }, 250);
     });
 })();
 // =========================================================================

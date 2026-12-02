@@ -4596,3 +4596,135 @@ body[data-cobranza="bloqueada"] .field:has(#pMontoCuota) {
         font-size: 1.08rem !important;
     }
 }
+/* =========================================================================
+   16. FOTO DE PERFIL GRANDE EN PC, AVATAR EN CELULAR Y BOTÓN PERSONALIZAR
+   ========================================================================= */
+
+.app-sidebar {
+    overflow-y: auto;
+}
+
+.app-sidebar .sidebar-brand {
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    gap: 0.7rem !important;
+    padding: 0.5rem 0.35rem 1.25rem !important;
+}
+
+/* Foto de perfil protagonista en PC (cambiá 118px a 130px si la querés aún más grande) */
+.app-sidebar .sidebar-brand img {
+    width: 118px !important;
+    height: 118px !important;
+    min-width: 118px !important;
+    min-height: 118px !important;
+    max-width: none !important;
+    max-height: none !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+    object-position: center 20% !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    border: 3px solid rgba(56, 189, 248, 0.6) !important;
+    box-shadow: 0 12px 28px rgba(2, 6, 23, 0.48) !important;
+    transition: transform 0.22s var(--ease), border-color 0.22s ease;
+    flex-shrink: 0;
+}
+
+.app-sidebar .sidebar-brand:hover img {
+    transform: scale(1.04);
+    border-color: #38bdf8 !important;
+}
+
+.app-sidebar .sidebar-brand-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+}
+
+.app-sidebar .sidebar-brand-text h1 {
+    font-size: 0.96rem !important;
+    line-height: 1.25 !important;
+}
+
+.app-sidebar .sidebar-brand-text span {
+    font-size: 0.72rem !important;
+    margin-top: 2px !important;
+}
+
+/* Botón píldora discreto debajo del nombre */
+.sidebar-cam-edit-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.35rem !important;
+    margin-top: 0.2rem !important;
+    padding: 0.28rem 0.78rem !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+    color: #cbd5e1 !important;
+    font-size: 0.71rem !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.18s ease !important;
+}
+
+.sidebar-cam-edit-btn:hover {
+    background: rgba(56, 189, 248, 0.18) !important;
+    border-color: rgba(56, 189, 248, 0.5) !important;
+    color: #ffffff !important;
+}
+
+/* Protección automática: escudos logo.png no se recortan */
+.app-sidebar .sidebar-brand img[src*="logo.png"] {
+    object-fit: contain !important;
+    object-position: center !important;
+    padding: 8px !important;
+}
+
+/* Avatar en la barra superior (oculto en PC, visible en tablet/celular <= 1024px) */
+.mobile-brand-avatar {
+    display: none;
+}
+
+.mobile-brand-avatar[src*="logo.png"] {
+    object-fit: contain !important;
+    object-position: center !important;
+    padding: 3px !important;
+}
+
+@media (max-width: 1024px) {
+    .mobile-brand-avatar {
+        display: block !important;
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
+        min-height: 42px !important;
+        border-radius: 50% !important;
+        object-fit: cover !important;
+        object-position: center 20% !important;
+        background: #ffffff;
+        border: 2px solid var(--line-celeste, rgba(2, 132, 199, 0.35));
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+        flex-shrink: 0;
+        cursor: pointer;
+    }
+
+    body[data-theme="dark"] .mobile-brand-avatar {
+        border-color: rgba(56, 189, 248, 0.55);
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    body .app-shell > aside.app-sidebar .sidebar-brand img {
+        width: 100px !important;
+        height: 100px !important;
+        min-width: 100px !important;
+        min-height: 100px !important;
+    }
+}

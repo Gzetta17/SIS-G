@@ -1,6 +1,6 @@
 /**
  * js/nav-ui.js — Navegación Responsive, Menú Hamburguesa Completo, Pestañas Sin Scroll,
- * Buscador Ctrl+K y Drawer de Notas (sin botón duplicado en Topbar)
+ * Buscador Ctrl+K, Drawer de Notas y Avatar Sincronizado Móvil
  * CDM Pro Suite — Desarrollado por Gonzalo Adanchú
  */
 
@@ -394,7 +394,12 @@
             @media (max-width: 1024px) {
                 #btnMobileSidebar33 { display: inline-flex !important; }
                 #cdmBottomNav38 { display: flex !important; }
-                .menu38-close-btn { display: inline-flex !important; }
+                .menu38-close-btn {
+                    display: inline-flex !important;
+                    position: absolute !important;
+                    top: 2px !important;
+                    right: 0 !important;
+                }
                 .menu38-quick-box { display: block !important; }
 
                 body .app-shell > aside.app-sidebar .sidebar-nav,
@@ -418,11 +423,15 @@
                 }
                 body.sidebar-mobile-open-33 .app-shell > aside.app-sidebar { transform: translateX(0) !important; }
                 body .app-shell > aside.app-sidebar .sidebar-brand {
+                    position: relative !important;
                     display: flex !important;
+                    flex-direction: column !important;
                     align-items: center !important;
-                    justify-content: space-between !important;
+                    justify-content: center !important;
+                    text-align: center !important;
+                    gap: 0.6rem !important;
                     margin-bottom: 0.8rem !important;
-                    padding-bottom: 0.7rem !important;
+                    padding: 0.45rem 0.25rem 0.9rem !important;
                     border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
                 }
                 body .app-main { margin-left: 0 !important; padding-bottom: 84px !important; width: 100% !important; }
@@ -477,7 +486,7 @@
                 }
             }
 
-            /* TOPBAR MÓVIL LIMPIA: HAMBURGUESA + TÍTULO + BOTÓN COMPACTO + CAMPANA */
+            /* TOPBAR MÓVIL LIMPIA: HAMBURGUESA + AVATAR + TÍTULO + BOTÓN COMPACTO */
             @media (max-width: 768px) {
                 body:not([data-rol="usuario"]) .app-topbar {
                     display: flex !important;
@@ -497,7 +506,7 @@
                     display: flex !important;
                     flex-direction: row !important;
                     align-items: center !important;
-                    gap: 0.5rem !important;
+                    gap: 0.45rem !important;
                     min-width: 0 !important;
                     flex: 1 1 auto !important;
                     width: auto !important;
@@ -507,7 +516,7 @@
                     flex: 1 1 auto !important;
                 }
                 body:not([data-rol="usuario"]) .app-topbar .topbar-title h2 {
-                    font-size: 0.94rem !important;
+                    font-size: 0.92rem !important;
                     white-space: nowrap !important;
                     overflow: hidden !important;
                     text-overflow: ellipsis !important;
@@ -548,7 +557,54 @@
     }
 
     // =====================================================================
-    // 2. HELPERS DE MENÚS, DRAWER MÓVIL, PESTAÑAS Y DESPLEGABLES
+    // 2. AVATAR MÓVIL SINCRONIZADO CON LA FOTO / LOGO DEL SIDEBAR
+    // =====================================================================
+    let __observerAvatarMovil = null;
+
+    function sincronizarAvatarMovilNav() {
+        const sidebarBrand = document.querySelector(".sidebar-brand");
+        const topLeft = document.querySelector(".app-topbar .topbar-left");
+        const topTitle = topLeft?.querySelector(".topbar-title");
+        if (!sidebarBrand || !topLeft || !topTitle) return;
+
+        let avatar = document.getElementById("cdmMobileBrandAvatar");
+        if (!avatar) {
+            avatar = document.createElement("img");
+            avatar.id = "cdmMobileBrandAvatar";
+            avatar.className = "mobile-brand-avatar";
+            avatar.alt = "Perfil";
+            avatar.title = "Ver perfil y menú";
+            avatar.onclick = () => alternarSidebarMovil(false);
+            avatar.onerror = function () {
+                this.onerror = null;
+                this.src = "logo.png";
+            };
+            topLeft.insertBefore(avatar, topTitle);
+        }
+
+        const actualizarSrc = () => {
+            const imgSidebar = sidebarBrand.querySelector("img");
+            const src = imgSidebar?.getAttribute("src");
+            if (src && avatar.getAttribute("src") !== src) {
+                avatar.setAttribute("src", src);
+            }
+        };
+
+        actualizarSrc();
+
+        if (!__observerAvatarMovil) {
+            __observerAvatarMovil = new MutationObserver(actualizarSrc);
+            __observerAvatarMovil.observe(sidebarBrand, {
+                attributes: true,
+                attributeFilter: ["src"],
+                childList: true,
+                subtree: true
+            });
+        }
+    }
+
+    // =====================================================================
+    // 3. HELPERS DE MENÚS, DRAWER MÓVIL, PESTAÑAS Y DESPLEGABLES
     // =====================================================================
     function esModoSoloConsultorioNav() {
         const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : {};
@@ -801,7 +857,7 @@
         sheet.innerHTML = `
             <div class="bsheet38-head">
                 <strong>${titulo}</strong>
-                <button type="button" class="menu38-close-btn" style="display:inline-flex; width:28px; height:28px; font-size:0.85rem;" onclick="cerrarBottomSheetNav()">✕</button>
+                <button type="button" class="menu38-close-btn" style="display:inline-flex; position:static !important; width:28px; height:28px; font-size:0.85rem;" onclick="cerrarBottomSheetNav()">✕</button>
             </div>
             ${contenido}
         `;
@@ -811,7 +867,7 @@
     };
 
     // =====================================================================
-    // 3. CONSTRUCCIÓN DE SIDEBAR PC + HAMBURGUESA MÓVIL + BARRA INFERIOR FIJA
+    // 4. CONSTRUCCIÓN DE SIDEBAR PC + HAMBURGUESA MÓVIL + BARRA INFERIOR FIJA
     // =====================================================================
     window.construirNavegacionCompleta = function () {
         if (document.body?.classList.contains("login-page") || document.body?.getAttribute("data-rol") === "usuario") return;
@@ -840,6 +896,9 @@
             btn.onclick = () => alternarSidebarMovil(false);
             topLeft.prepend(btn);
         }
+
+        // Sincronizar avatar móvil en Topbar
+        sincronizarAvatarMovilNav();
 
         // Botón cerrar ✕ en cabecera del sidebar
         const brand = sidebar.querySelector(".sidebar-brand");
@@ -1086,7 +1145,7 @@
     }
 
     // =====================================================================
-    // 4. BUSCADOR UNIVERSAL RÁPIDO (CTRL + K) — CLUBES Y CONSULTORIO
+    // 5. BUSCADOR UNIVERSAL RÁPIDO (CTRL + K) — CLUBES Y CONSULTORIO
     // =====================================================================
     window.abrirBuscadorUniversal = function () {
         let modal = document.getElementById("modalBuscadorUniversalCDM");
@@ -1209,7 +1268,7 @@
     });
 
     // =====================================================================
-    // 5. BLOC DE NOTAS RÁPIDAS (SLIDE-OVER AISLADO POR COMERCIO)
+    // 6. BLOC DE NOTAS RÁPIDAS (SLIDE-OVER AISLADO POR COMERCIO)
     // =====================================================================
     function obtenerNotasClub() {
         const club = typeof obtenerClaveClubActivoCDM === "function" ? obtenerClaveClubActivoCDM() : "cdm_adelia_maria_principal";
@@ -1323,11 +1382,13 @@
         setTimeout(() => {
             construirNavegacionCompleta();
             sincronizarGrillaPestanasMovil();
+            sincronizarAvatarMovilNav();
         }, 120);
         setTimeout(() => {
             compactarTopbarPC();
             renderizarAccesosMenuHamburguesa();
             sincronizarGrillaPestanasMovil();
+            sincronizarAvatarMovilNav();
         }, 500);
     });
 })();

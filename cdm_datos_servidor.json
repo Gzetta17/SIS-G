@@ -3216,7 +3216,7 @@
     },
     "lic_alina_caudana_425": {
       "claveClub": "lic_alina_caudana_425",
-      "ultimaActualizacionISO": "2026-11-28T03:17:54.327Z",
+      "ultimaActualizacionISO": "2026-12-02T22:58:37.885Z",
       "personas": [],
       "rutinas": [],
       "partidos": [],
@@ -3559,6 +3559,177 @@
         },
         "coloresEspecialidades": {
           "psicologia": "#0284c7"
+        }
+      }
+    },
+    "isnardi_sofia_202": {
+      "claveClub": "isnardi_sofia_202",
+      "ultimaActualizacionISO": "2026-12-02T23:45:46.598Z",
+      "personas": [],
+      "rutinas": [],
+      "partidos": [],
+      "alineaciones": {},
+      "microciclos": {},
+      "videoteca": [],
+      "catalogoEjercicios": [],
+      "consultorio": {
+        "pacientes": [
+          {
+            "objetivoNutricion": "Rendimiento Deportivo",
+            "tallaCm": 176,
+            "pesoInicial": 81,
+            "alergiasAlimentarias": "",
+            "id": 1796252477054,
+            "codigoAcceso": "PAC-DQ54",
+            "especialidad": "Nutrición",
+            "nombre": "Gonzalo",
+            "apellido": "Adanchu",
+            "dni": "40835985",
+            "fechaNacimiento": "1998-01-01",
+            "whatsapp": "",
+            "mutualId": "mut_apross_nutricion",
+            "nroAfiliado": "54545",
+            "antecedentes": "",
+            "modoTokenPaciente": "heredar",
+            "sesionesPreviasAnio": 0,
+            "anioSesionesPrevias": 2026,
+            "topeMensualCustom": 0,
+            "topeAnualCustom": "",
+            "notaTokenPaciente": ""
+          }
+        ],
+        "turnos": [],
+        "mutuales": [
+          {
+            "id": "mut_part_nutricion",
+            "esParticular": true,
+            "especialidad": "Nutrición",
+            "nombre": "Particular (Sin Obra Social)",
+            "valorMutual": 0,
+            "coseguro": 0,
+            "valorParticular": 25000,
+            "requiereToken": false,
+            "notas": "Pago directo en consultorio"
+          },
+          {
+            "id": "mut_osde_nutricion",
+            "esParticular": false,
+            "especialidad": "Nutrición",
+            "nombre": "OSDE",
+            "valorMutual": 18000,
+            "coseguro": 0,
+            "valorParticular": 25000,
+            "requiereToken": true,
+            "notas": "Solicitar token desde App OSDE"
+          },
+          {
+            "id": "mut_apross_nutricion",
+            "esParticular": false,
+            "especialidad": "Nutrición",
+            "nombre": "APROSS",
+            "valorMutual": 14500,
+            "coseguro": 4000,
+            "valorParticular": 25000,
+            "requiereToken": true,
+            "notas": "Validar credencial y token"
+          },
+          {
+            "id": "mut_swiss_nutricion",
+            "esParticular": false,
+            "especialidad": "Nutrición",
+            "nombre": "Swiss Medical",
+            "valorMutual": 17500,
+            "coseguro": 0,
+            "valorParticular": 25000,
+            "requiereToken": true,
+            "notas": "Token digital vigente"
+          },
+          {
+            "id": "mut_galeno_nutricion",
+            "esParticular": false,
+            "especialidad": "Nutrición",
+            "nombre": "Galeno / Sancor Salud",
+            "valorMutual": 16000,
+            "coseguro": 2500,
+            "valorParticular": 25000,
+            "requiereToken": true,
+            "notas": "Orden autorizada o token"
+          }
+        ],
+        "profesionales": [],
+        "sesiones": [],
+        "derivaciones": []
+      },
+      "finanzasMovimientos": [],
+      "subAdmins": [],
+      "auditoria": [],
+      "credencialesBiometricas": [],
+      "licenciaConfig": {
+        "claveClub": "isnardi_sofia_202",
+        "nombreEntidad": "ISNARDI SOFIA",
+        "subtituloEntidad": "ADELIA MARIA",
+        "siglaCodigo": "NUT",
+        "logoUrl": "",
+        "planActivo": "solo_consultorio",
+        "modulos": {
+          "futbol": false,
+          "hockey": false,
+          "gym": false,
+          "consultorio": true
+        },
+        "deportesExtra": [],
+        "profesionesHabilitadas": [
+          "Nutrición"
+        ],
+        "funciones": {
+          "salud": {
+            "agenda": true,
+            "mutuales": true,
+            "genograma": true,
+            "evolucion": true,
+            "eva": true,
+            "portalEstudios": true,
+            "equipo": false,
+            "loteMutuales": true,
+            "consentimiento": true,
+            "mapaCorporal": true
+          },
+          "deporte": {
+            "cobranza": true,
+            "rutinasVideos": true,
+            "evaluaciones1RM": true,
+            "partidosPizarra": true,
+            "ranking": true,
+            "planSemanal": true,
+            "aumentoMasivo": true,
+            "totemYCupos": true,
+            "emmacYEstadisticas": true
+          },
+          "general": {
+            "notasRapidas": true,
+            "cierreCaja": true,
+            "whatsappAuto24h": false
+          }
+        },
+        "modoComplejidad": "simple",
+        "bloquearCobranza": false,
+        "aliasTransferencia": "",
+        "titularTransferencia": "",
+        "fechaVencimientoDemo": "2026-12-12",
+        "tipoCuenta": "demo",
+        "adminEmail": "",
+        "credencialesPrivadasConfirmadas": false,
+        "adminUsuario": "isnardisofi",
+        "adminClave": "SOFI123",
+        "estadoServicio": "activo",
+        "whatsappAuto24h": false,
+        "temaMarca": {
+          "primario": "#0284c7",
+          "secundario": "#0c192c",
+          "estiloSidebar": "oscuro_neutro"
+        },
+        "coloresEspecialidades": {
+          "nutricion": "#be123c"
         }
       }
     }

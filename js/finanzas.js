@@ -215,6 +215,19 @@
             }
             .fin-quick-amt-btn:hover { border-color: #0284c7; color: #0284c7; }
 
+.fin-mobile-add-btn-wrap {
+                display: none;
+            }
+            @media (max-width: 860px) {
+                .fin-mobile-add-btn-wrap {
+                    display: block;
+                    margin-bottom: 0.8rem;
+                }
+                .fin-rapido-desktop-panel {
+                    display: none !important;
+                }
+            }
+
             @media (max-width: 640px) {
                 .fin-cajas-grid { grid-template-columns: 1fr; }
                 .fin-top-bar { padding: 0.72rem; }
@@ -776,27 +789,128 @@
         window.renderizarSeccionFinanzas();
     };
 
-    window.finSetRapidoTipo = function (tipo) {
+   function construirFormularioGastoIngresoHTML(soloCons) {
+        const st = window._finState;
+        const rubIng = soloCons ? RUBROS_INGRESO_CONS : RUBROS_INGRESO_GENERAL;
+        const rubEgr = soloCons ? RUBROS_EGRESO_CONS : RUBROS_EGRESO;
+        const rubAct = st.rapidoTipo === "egreso" ? rubEgr : rubIng;
+
+        return `
+            <form class="fin-rapido-form" onsubmit="guardarMovimientoFinanzas(event)">
+                <input type="hidden" name="finTipo" value="${escFin(st.rapidoTipo)}">
+                <input type="hidden" name="finMedio" value="${escFin(st.rapidoMedio)}">
+
+                <div class="fin-toggle-pair">
+                    <button type="button" data-rap-tipo="ingreso" class="fin-toggle-btn ${st.rapidoTipo === "ingreso" ? "is-ing" : ""}" onclick="finSetRapidoTipo('ingreso', this)">🟢 Otro Ingreso (+)</button>
+                    <button type="button" data-rap-tipo="egreso" class="fin-toggle-btn ${st.rapidoTipo === "egreso" ? "is-egr" : ""}" onclick="finSetRapidoTipo('egreso', this)">🔴 Gasto (-)</button>
+                </div>
+
+                <div class="grid-2" style="margin-bottom:0.65rem;">
+                    <div class="field"><label>Monto ($) *</label><input type="number" name="finMonto" min="1" step="any" inputmode="decimal" required placeholder="Ej: 15000" style="font-weight:800; font-size:1rem;"></div>
+                    <div class="field"><label>Fecha</label><input type="date" name="finFecha" value="${fechaDefaultParaPeriodo()}" required></div>
+                </div>
+
+                <div class="grid-2" style="margin-bottom:0.65rem;">
+                    <div class="field"><label>Categoría</label><select name="finRubro">${rubAct.map(r => `<option>${escFin(r)}</option>`).join("")}</select></div>
+                    <div class="field"><label>Detalle *</label><input type="text" name="finConcepto" required placeholder="${soloCons ? "Ej: Alquiler / Insumos" : "Ej: Pago luz / Compra pelotas / Venta"}"></div>
+                </div>
+
+                <div class="field" style="margin-bottom:0.85rem;">
+                    <label>Medio de Pago</label>
+                    <div class="fin-medios-grid" style="margin-top:3px;">
+                        ${MEDIOS_PAGO_FIN.map(mp => `
+                            <button type="button" class="fin-medio-chip fin-rap-medio ${st.rapidoMedio === mp.clave ? "active" : ""}" onclick="finSetRapidoMedio('${escFin(mp.clave)}', this)">
+                                ${mp.icono} ${mp.clave}
+                            </button>
+                        `).join("")}
+                    </div>
+                </div>
+
+                <button type="submit" data-rap-submit="1" class="btn btn-primary" style="width:100%;">
+                    ${st.rapidoTipo === "ingreso" ? "💾 Guardar Ingreso (+)" : "💾 Guardar Gasto (-)"}
+                </button>
+            </form>
+        `;
+    }
+
+    window.abrirModalGastoIngresoFinanzas = function (tipoInicial = null) {
+        if (tipoInicial === "ingreso" || tipoInicial === "egreso") {
+            window._finState.rapidoTipo = tipoInicial;
+        }
+        const { soloCons } = estadoModulosFin();
+        const modal = asegurarModalFinanzas();
+        modal.innerHTML = `
+            <div class="modal-window" style="max-width:480px;">
+                <div class="modal-top">
+                    <div>
+                        <span class="badge badge-celeste">💰 CAJA RÁPIDA</span>
+                        <h3 style="margin-top:4px;">Anotar Gasto u Otro Ingreso</h3>
+                        <small style="color:var(--ink-500); font-size:0.74rem;">${soloCons ? "Alquiler, insumos, matrícula o ingresos varios" : "Para cuotas de personas usá la pestaña Cobrar Cuotas"}</small>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="cerrarModalFinanzasCDM()">✕</button>
+                </div>
+                ${construirFormularioGastoIngresoHTML(soloCons)}
+            </div>
+        `;
+        modal.classList.remove("hidden");
+        setTimeout(() => modal.querySelector('[name="finMonto"]')?.focus(), 80);
+    };
+
+    window.finSetRapidoTipo = function (tipo, btnEl = null) {
         window._finState.rapidoTipo = tipo;
         const { soloCons } = estadoModulosFin();
         const rubros = tipo === "egreso"
             ? (soloCons ? RUBROS_EGRESO_CONS : RUBROS_EGRESO)
             : (soloCons ? RUBROS_INGRESO_CONS : RUBROS_INGRESO_GENERAL);
-        const sel = document.getElementById("finRubro");
+        const scope = btnEl?.closest("form") || document;
+        const sel = scope.querySelector('[name="finRubro"]');
         if (sel) sel.innerHTML = rubros.map(r => `<option>${escFin(r)}</option>`).join("");
-        const inpTipo = document.getElementById("finTipo");
+        const inpTipo = scope.querySelector('[name="finTipo"]');
         if (inpTipo) inpTipo.value = tipo;
-        document.getElementById("btnRapTipoIng")?.classList.toggle("is-ing", tipo === "ingreso");
-        document.getElementById("btnRapTipoEgr")?.classList.toggle("is-egr", tipo === "egreso");
-        const btnSub = document.getElementById("btnRapSubmit");
+        scope.querySelector('[data-rap-tipo="ingreso"]')?.classList.toggle("is-ing", tipo === "ingreso");
+        scope.querySelector('[data-rap-tipo="egreso"]')?.classList.toggle("is-egr", tipo === "egreso");
+        const btnSub = scope.querySelector('[data-rap-submit="1"]');
         if (btnSub) btnSub.textContent = tipo === "ingreso" ? "💾 Guardar Ingreso (+)" : "💾 Guardar Gasto (-)";
     };
 
     window.finSetRapidoMedio = function (medio, btnEl) {
         window._finState.rapidoMedio = medio;
-        const inp = document.getElementById("finMedio");
+        const scope = btnEl?.closest("form") || document;
+        const inp = scope.querySelector('[name="finMedio"]');
         if (inp) inp.value = medio;
-        document.querySelectorAll(".fin-rap-medio").forEach(b => b.classList.toggle("active", b === btnEl));
+        scope.querySelectorAll(".fin-rap-medio").forEach(b => b.classList.toggle("active", b === btnEl));
+    };
+
+    window.guardarMovimientoFinanzas = function (e) {
+        e.preventDefault();
+        const form = e.target;
+        const fecha = form.querySelector('[name="finFecha"]')?.value || fechaDefaultParaPeriodo();
+        const tipo = form.querySelector('[name="finTipo"]')?.value || "egreso";
+        const rubro = form.querySelector('[name="finRubro"]')?.value || "General";
+        const concepto = (form.querySelector('[name="finConcepto"]')?.value || "").trim();
+        const monto = parseFloat(form.querySelector('[name="finMonto"]')?.value);
+        const medio = normalizarMedioPago(form.querySelector('[name="finMedio"]')?.value || "Efectivo");
+
+        if (!concepto || isNaN(monto) || monto <= 0) {
+            toastFin("⚠️ Ingresá un detalle y un monto mayor a $0.");
+            return;
+        }
+
+        const lista = obtenerMovimientosFinanzas();
+        lista.unshift({ id: Date.now(), fecha, tipo, rubro, concepto, monto, medio });
+        guardarMovimientosFinanzas(lista, false, true);
+        if (typeof registrarAuditoriaCDM === "function") {
+            registrarAuditoriaCDM(tipo === "ingreso" ? "CAJA_INGRESO" : "CAJA_EGRESO", `${rubro}: ${concepto} (${fmtPesos(monto)} • ${medio})`);
+        }
+
+        const mesMov = String(fecha).slice(0, 7);
+        if (window._finState.mes !== "TODOS" && window._finState.mes !== mesMov) {
+            window._finState.mes = mesMov;
+        }
+
+        cerrarModalFinanzas();
+        toastFin(tipo === "ingreso" ? `💵 Ingreso guardado en ${medio} (${fmtPesos(monto)})` : `📤 Gasto guardado en ${medio} (${fmtPesos(monto)})`);
+        window.renderizarSeccionFinanzas();
     };
 
     window.guardarMovimientoFinanzas = function (e) {
@@ -826,6 +940,133 @@
             window._finState.mes = mesMov;
         }
 
+        toastFin(tipo === "ingreso" ? `💵 Ingreso guardado en ${medio} (${fmtPesos(monto)})` : `📤 Gasto guardado en ${medio} (${fmtPesos(monto)})`);
+        window.renderizarSeccionFinanzas();
+    };
+
+    // =====================================================================
+    // 4. MODAL UNIFICADO DE COBRO (TOTAL O PARCIAL) + ANULAR ARRIBA DE TODO
+    // =====================================================================
+    function construirFormularioGastoIngresoHTML(soloCons) {
+        const st = window._finState;
+        const rubIng = soloCons ? RUBROS_INGRESO_CONS : RUBROS_INGRESO_GENERAL;
+        const rubEgr = soloCons ? RUBROS_EGRESO_CONS : RUBROS_EGRESO;
+        const rubAct = st.rapidoTipo === "egreso" ? rubEgr : rubIng;
+
+        return `
+            <form class="fin-rapido-form" onsubmit="guardarMovimientoFinanzas(event)">
+                <input type="hidden" name="finTipo" value="${escFin(st.rapidoTipo)}">
+                <input type="hidden" name="finMedio" value="${escFin(st.rapidoMedio)}">
+
+                <div class="fin-toggle-pair">
+                    <button type="button" data-rap-tipo="ingreso" class="fin-toggle-btn ${st.rapidoTipo === "ingreso" ? "is-ing" : ""}" onclick="finSetRapidoTipo('ingreso', this)">🟢 Otro Ingreso (+)</button>
+                    <button type="button" data-rap-tipo="egreso" class="fin-toggle-btn ${st.rapidoTipo === "egreso" ? "is-egr" : ""}" onclick="finSetRapidoTipo('egreso', this)">🔴 Gasto (-)</button>
+                </div>
+
+                <div class="grid-2" style="margin-bottom:0.65rem;">
+                    <div class="field"><label>Monto ($) *</label><input type="number" name="finMonto" min="1" step="any" inputmode="decimal" required placeholder="Ej: 15000" style="font-weight:800; font-size:1rem;"></div>
+                    <div class="field"><label>Fecha</label><input type="date" name="finFecha" value="${fechaDefaultParaPeriodo()}" required></div>
+                </div>
+
+                <div class="grid-2" style="margin-bottom:0.65rem;">
+                    <div class="field"><label>Categoría</label><select name="finRubro">${rubAct.map(r => `<option>${escFin(r)}</option>`).join("")}</select></div>
+                    <div class="field"><label>Detalle *</label><input type="text" name="finConcepto" required placeholder="${soloCons ? "Ej: Alquiler / Insumos" : "Ej: Pago luz / Compra pelotas / Venta"}"></div>
+                </div>
+
+                <div class="field" style="margin-bottom:0.85rem;">
+                    <label>Medio de Pago</label>
+                    <div class="fin-medios-grid" style="margin-top:3px;">
+                        ${MEDIOS_PAGO_FIN.map(mp => `
+                            <button type="button" class="fin-medio-chip fin-rap-medio ${st.rapidoMedio === mp.clave ? "active" : ""}" onclick="finSetRapidoMedio('${escFin(mp.clave)}', this)">
+                                ${mp.icono} ${mp.clave}
+                            </button>
+                        `).join("")}
+                    </div>
+                </div>
+
+                <button type="submit" data-rap-submit="1" class="btn btn-primary" style="width:100%;">
+                    ${st.rapidoTipo === "ingreso" ? "💾 Guardar Ingreso (+)" : "💾 Guardar Gasto (-)"}
+                </button>
+            </form>
+        `;
+    }
+
+    window.abrirModalGastoIngresoFinanzas = function (tipoInicial = null) {
+        if (tipoInicial === "ingreso" || tipoInicial === "egreso") {
+            window._finState.rapidoTipo = tipoInicial;
+        }
+        const { soloCons } = estadoModulosFin();
+        const modal = asegurarModalFinanzas();
+        modal.innerHTML = `
+            <div class="modal-window" style="max-width:480px;">
+                <div class="modal-top">
+                    <div>
+                        <span class="badge badge-celeste">💰 CAJA RÁPIDA</span>
+                        <h3 style="margin-top:4px;">Anotar Gasto u Otro Ingreso</h3>
+                        <small style="color:var(--ink-500); font-size:0.74rem;">${soloCons ? "Alquiler, insumos, matrícula o ingresos varios" : "Para cuotas de personas usá la pestaña Cobrar Cuotas"}</small>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="cerrarModalFinanzasCDM()">✕</button>
+                </div>
+                ${construirFormularioGastoIngresoHTML(soloCons)}
+            </div>
+        `;
+        modal.classList.remove("hidden");
+        setTimeout(() => modal.querySelector('[name="finMonto"]')?.focus(), 80);
+    };
+
+    window.finSetRapidoTipo = function (tipo, btnEl = null) {
+        window._finState.rapidoTipo = tipo;
+        const { soloCons } = estadoModulosFin();
+        const rubros = tipo === "egreso"
+            ? (soloCons ? RUBROS_EGRESO_CONS : RUBROS_EGRESO)
+            : (soloCons ? RUBROS_INGRESO_CONS : RUBROS_INGRESO_GENERAL);
+        const scope = btnEl?.closest("form") || document;
+        const sel = scope.querySelector('[name="finRubro"]');
+        if (sel) sel.innerHTML = rubros.map(r => `<option>${escFin(r)}</option>`).join("");
+        const inpTipo = scope.querySelector('[name="finTipo"]');
+        if (inpTipo) inpTipo.value = tipo;
+        scope.querySelector('[data-rap-tipo="ingreso"]')?.classList.toggle("is-ing", tipo === "ingreso");
+        scope.querySelector('[data-rap-tipo="egreso"]')?.classList.toggle("is-egr", tipo === "egreso");
+        const btnSub = scope.querySelector('[data-rap-submit="1"]');
+        if (btnSub) btnSub.textContent = tipo === "ingreso" ? "💾 Guardar Ingreso (+)" : "💾 Guardar Gasto (-)";
+    };
+
+    window.finSetRapidoMedio = function (medio, btnEl) {
+        window._finState.rapidoMedio = medio;
+        const scope = btnEl?.closest("form") || document;
+        const inp = scope.querySelector('[name="finMedio"]');
+        if (inp) inp.value = medio;
+        scope.querySelectorAll(".fin-rap-medio").forEach(b => b.classList.toggle("active", b === btnEl));
+    };
+
+    window.guardarMovimientoFinanzas = function (e) {
+        e.preventDefault();
+        const form = e.target;
+        const fecha = form.querySelector('[name="finFecha"]')?.value || fechaDefaultParaPeriodo();
+        const tipo = form.querySelector('[name="finTipo"]')?.value || "egreso";
+        const rubro = form.querySelector('[name="finRubro"]')?.value || "General";
+        const concepto = (form.querySelector('[name="finConcepto"]')?.value || "").trim();
+        const monto = parseFloat(form.querySelector('[name="finMonto"]')?.value);
+        const medio = normalizarMedioPago(form.querySelector('[name="finMedio"]')?.value || "Efectivo");
+
+        if (!concepto || isNaN(monto) || monto <= 0) {
+            toastFin("⚠️ Ingresá un detalle y un monto mayor a $0.");
+            return;
+        }
+
+        const lista = obtenerMovimientosFinanzas();
+        lista.unshift({ id: Date.now(), fecha, tipo, rubro, concepto, monto, medio });
+        guardarMovimientosFinanzas(lista, false, true);
+        if (typeof registrarAuditoriaCDM === "function") {
+            registrarAuditoriaCDM(tipo === "ingreso" ? "CAJA_INGRESO" : "CAJA_EGRESO", `${rubro}: ${concepto} (${fmtPesos(monto)} • ${medio})`);
+        }
+
+        const mesMov = String(fecha).slice(0, 7);
+        if (window._finState.mes !== "TODOS" && window._finState.mes !== mesMov) {
+            window._finState.mes = mesMov;
+        }
+
+        cerrarModalFinanzas();
         toastFin(tipo === "ingreso" ? `💵 Ingreso guardado en ${medio} (${fmtPesos(monto)})` : `📤 Gasto guardado en ${medio} (${fmtPesos(monto)})`);
         window.renderizarSeccionFinanzas();
     };
@@ -1338,6 +1579,12 @@
         if (st.tab === "resumen") {
             const ultimos5 = res.delMes.slice(0, 5);
             body.innerHTML = `
+                <div class="fin-mobile-add-btn-wrap">
+                    <button type="button" class="btn btn-primary" style="width:100%; min-height:44px; font-size:0.86rem;" onclick="abrirModalGastoIngresoFinanzas()">
+                        <i class="ri-add-circle-line"></i> + Agregar Gasto / Ingreso
+                    </button>
+                </div>
+
                 <div class="split-equal">
                     <div class="app-panel">
                         <div class="panel-head">
@@ -1389,47 +1636,14 @@
                         </div>
                     </div>
 
-                    <div class="app-panel">
+                    <div class="app-panel fin-rapido-desktop-panel">
                         <div class="panel-head">
                             <div>
                                 <h3><i class="ri-add-circle-line"></i> Anotar Gasto u Otro Ingreso</h3>
                                 <small style="color:var(--ink-500); font-size:0.74rem;">${soloCons ? "Alquiler, insumos, matrícula o ingresos varios" : "Para cuotas de personas usá la pestaña <b>Cobrar Cuotas</b>"}</small>
                             </div>
                         </div>
-                        <form onsubmit="guardarMovimientoFinanzas(event)">
-                            <input type="hidden" id="finTipo" value="${escFin(st.rapidoTipo)}">
-                            <input type="hidden" id="finMedio" value="${escFin(st.rapidoMedio)}">
-
-                            <div class="fin-toggle-pair">
-                                <button type="button" id="btnRapTipoIng" class="fin-toggle-btn ${st.rapidoTipo === "ingreso" ? "is-ing" : ""}" onclick="finSetRapidoTipo('ingreso')">🟢 Otro Ingreso (+)</button>
-                                <button type="button" id="btnRapTipoEgr" class="fin-toggle-btn ${st.rapidoTipo === "egreso" ? "is-egr" : ""}" onclick="finSetRapidoTipo('egreso')">🔴 Gasto (-)</button>
-                            </div>
-
-                            <div class="grid-2" style="margin-bottom:0.65rem;">
-                                <div class="field"><label>Monto ($) *</label><input type="number" id="finMonto" min="1" step="any" inputmode="decimal" required placeholder="Ej: 15000" style="font-weight:800; font-size:1rem;"></div>
-                                <div class="field"><label>Fecha</label><input type="date" id="finFecha" value="${fechaDefaultParaPeriodo()}" required></div>
-                            </div>
-
-                            <div class="grid-2" style="margin-bottom:0.65rem;">
-                                <div class="field"><label>Categoría</label><select id="finRubro">${rubAct.map(r => `<option>${escFin(r)}</option>`).join("")}</select></div>
-                                <div class="field"><label>Detalle *</label><input type="text" id="finConcepto" required placeholder="${soloCons ? "Ej: Alquiler / Insumos" : "Ej: Pago luz / Compra pelotas / Venta"}"></div>
-                            </div>
-
-                            <div class="field" style="margin-bottom:0.85rem;">
-                                <label>Medio de Pago</label>
-                                <div class="fin-medios-grid" style="margin-top:3px;">
-                                    ${MEDIOS_PAGO_FIN.map(mp => `
-                                        <button type="button" class="fin-medio-chip fin-rap-medio ${st.rapidoMedio === mp.clave ? "active" : ""}" onclick="finSetRapidoMedio('${escFin(mp.clave)}', this)">
-                                            ${mp.icono} ${mp.clave}
-                                        </button>
-                                    `).join("")}
-                                </div>
-                            </div>
-
-                            <button type="submit" id="btnRapSubmit" class="btn btn-primary" style="width:100%;">
-                                ${st.rapidoTipo === "ingreso" ? "💾 Guardar Ingreso (+)" : "💾 Guardar Gasto (-)"}
-                            </button>
-                        </form>
+                        ${construirFormularioGastoIngresoHTML(soloCons)}
                     </div>
                 </div>
             `;
