@@ -3564,7 +3564,7 @@
     },
     "isnardi_sofia_202": {
       "claveClub": "isnardi_sofia_202",
-      "ultimaActualizacionISO": "2026-12-02T23:45:46.598Z",
+      "ultimaActualizacionISO": "2026-12-04T00:12:52.158Z",
       "personas": [],
       "rutinas": [],
       "partidos": [],
@@ -3595,7 +3595,105 @@
             "anioSesionesPrevias": 2026,
             "topeMensualCustom": 0,
             "topeAnualCustom": "",
-            "notaTokenPaciente": ""
+            "notaTokenPaciente": "",
+            "mapaCorporal": [],
+            "genograma": [],
+            "consentimientos": [],
+            "recetas": [],
+            "estudios": [],
+            "isak": [
+              {
+                "id": 1796343172095,
+                "fecha": "2026-12-04",
+                "peso": 81,
+                "talla": 176,
+                "sexo": "F",
+                "tri": 20,
+                "sub": null,
+                "sup": null,
+                "abd": null,
+                "mus": null,
+                "pan": null,
+                "brazo": null,
+                "pantPer": null,
+                "hum": null,
+                "fem": null,
+                "sum6": null,
+                "faulkner": null,
+                "yuhasz": null,
+                "endo": null,
+                "meso": null,
+                "ecto": 1.2,
+                "x": null,
+                "y": null,
+                "categoria": ""
+              }
+            ],
+            "sexoBiologico": "F",
+            "evalFisica": {
+              "motivo": "",
+              "mecanismo": "",
+              "pruebas": "",
+              "rom": "",
+              "diagnostico": ""
+            },
+            "anamnesisPsico": {
+              "motivoManifiesto": "",
+              "antecedentes": "",
+              "medicacion": "",
+              "redSosten": "",
+              "objetivos": "",
+              "escalas": ""
+            },
+            "antropometria": [
+              {
+                "id": 1796343172095,
+                "fecha": "2026-12-04",
+                "peso": 81,
+                "talla": 176,
+                "imc": 26.1,
+                "grasa": "",
+                "grasaVisc": "",
+                "musculo": "",
+                "cintura": "",
+                "cadera": "",
+                "token": "",
+                "nota": "Medición inicial de ingreso"
+              }
+            ],
+            "calculoNutri": {
+              "formula": "mifflin",
+              "actividad": 1.375,
+              "usarPesoAjustado": false,
+              "ajusteKcal": -300,
+              "modoMacros": "gkg",
+              "protVal": 1.6,
+              "grasVal": 0.8
+            },
+            "habitosNutri": {
+              "patologias": "",
+              "alergias": "",
+              "preferencias": "",
+              "actividadFisica": "",
+              "horariosSueno": "",
+              "hidratacion": ""
+            },
+            "planNutri": {
+              "objetivo": "Rendimiento Deportivo",
+              "kcal": "",
+              "prot": "",
+              "carb": "",
+              "grasas": "",
+              "agua": "2.5 L",
+              "desayuno": "",
+              "colacionAM": "",
+              "almuerzo": "",
+              "merienda": "",
+              "cena": "",
+              "colacionPM": "",
+              "suplementacion": "",
+              "incluirEquivalencias": true
+            }
           }
         ],
         "turnos": [],

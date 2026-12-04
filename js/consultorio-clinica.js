@@ -2,14 +2,14 @@
  * js/consultorio-clinica.js — Historia Clínica Modular Independiente por Disciplina
  * - Kinesiología / Quiropraxia / Traumatología: Sesiones + EVA + Atlas HD (6 láminas reales + Flechas + Lupa) + Eval. Física + Consentimiento + RP/
  * - Psicología / Psicopedagogía: Sesiones (Ánimo/Ansiedad/Sueño) + Anamnesis/Tests + Genograma + Consentimiento + Informes/Derivaciones
- * - Nutrición: Antropometría (Peso/IMC/%Grasa/Cintura + Curva) + Plan Alimentario (Macros/Comidas PDF+WA) + Hábitos + Consentimiento + Laboratorios
+ * - Nutrición PRO: Antropometría Comparativa (% y kg) + Fórmulas TMB/GET/Macros + ISAK/Somatocarta SVG + Plan con Plantillas y Equivalencias + Hábitos + Laboratorios
  * - Control 🔒/🔓 para habilitar o bloquear que el paciente suba estudios/archivos desde su portal
  * CDM Pro Suite — Desarrollado por Gonzalo Adanchú
  */
 
 (function () {
     // =====================================================================
-    // 1. ESTILOS LIMPIOS + ATLAS ANATÓMICO HD + LUPA + FLECHAS ANIMADAS
+    // 1. ESTILOS LIMPIOS + ATLAS ANATÓMICO HD + NUTRICIÓN PRO
     // =====================================================================
     function inyectarCSSClinicaPro() {
         document.getElementById("cdmCssClinicaPro")?.remove();
@@ -69,6 +69,73 @@
                 width: 100%; background: var(--surface-solid, #ffffff);
                 border: 1px solid var(--line, #e2e8f0); border-radius: 12px; padding: 0.55rem 0.65rem;
                 margin-bottom: 0.8rem;
+            }
+
+            /* === NUTRICIÓN PRO: COMPARATIVA + CALCULADORAS + ISAK + SOMATOCARTA === */
+            .nutri-comp-table { width: 100%; border-collapse: separate; border-spacing: 0 5px; }
+            .nutri-comp-table th {
+                font-size: 0.67rem; text-transform: uppercase; color: var(--ink-500, #64748b);
+                font-weight: 800; padding: 0.25rem 0.5rem; text-align: left;
+            }
+            .nutri-comp-table td {
+                background: var(--surface-solid, #ffffff); padding: 0.42rem 0.55rem;
+                border-top: 1px solid var(--line, #e2e8f0); border-bottom: 1px solid var(--line, #e2e8f0);
+                font-size: 0.82rem; vertical-align: middle;
+            }
+            .nutri-comp-table td:first-child { border-left: 1px solid var(--line, #e2e8f0); border-radius: 10px 0 0 10px; font-weight: 700; color: var(--ink-800, #1e293b); }
+            .nutri-comp-table td:last-child { border-right: 1px solid var(--line, #e2e8f0); border-radius: 0 10px 10px 0; text-align: right; font-weight: 800; white-space: nowrap; }
+            .nutri-comp-inp {
+                width: 100%; max-width: 115px; min-height: 34px !important;
+                text-align: center; font-weight: 800; font-size: 0.88rem !important;
+                padding: 0.25rem 0.4rem !important; border-radius: 9px !important;
+            }
+            .nutri-calc-hero {
+                display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0.6rem; margin-bottom: 0.85rem;
+            }
+            .nutri-calc-card {
+                background: var(--surface-solid, #ffffff);
+                border: 1.5px solid var(--line, #e2e8f0);
+                border-top: 4px solid #16a34a;
+                border-radius: 14px; padding: 0.65rem 0.78rem;
+            }
+            .nutri-calc-card small { display: block; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; color: var(--ink-500, #64748b); }
+            .nutri-calc-card strong { display: block; font-size: 1.22rem; font-weight: 900; color: var(--ink-900, #0f172a); margin-top: 2px; }
+            .nutri-calc-card span { display: block; font-size: 0.7rem; color: var(--ink-500, #64748b); margin-top: 2px; }
+            .nutri-goal-pills { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
+            .nutri-goal-pill {
+                border: 1.5px solid var(--line-strong, #cbd5e1); background: var(--surface-solid, #ffffff);
+                color: var(--ink-700, #334155); border-radius: 999px; padding: 0.3rem 0.68rem;
+                font-size: 0.73rem; font-weight: 800; cursor: pointer; transition: all 0.14s ease;
+            }
+            .nutri-goal-pill.active { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+            .nutri-macro-bar {
+                display: flex; height: 12px; width: 100%; border-radius: 999px;
+                overflow: hidden; background: var(--line, #e2e8f0); margin: 0.6rem 0;
+            }
+            .nutri-macro-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+            .nutri-macro-box {
+                background: var(--surface-solid, #ffffff); border: 1.5px solid var(--line, #e2e8f0);
+                border-radius: 13px; padding: 0.6rem 0.72rem; text-align: center;
+            }
+            .nutri-idx-grid {
+                display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 0.55rem; margin-top: 0.65rem;
+            }
+            .nutri-idx-item {
+                background: var(--surface-solid, #ffffff); border: 1px solid var(--line, #e2e8f0);
+                border-radius: 11px; padding: 0.5rem 0.68rem; font-size: 0.76rem;
+            }
+            .nutri-tpl-bar {
+                display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center;
+                background: rgba(22, 163, 74, 0.08); border: 1px solid rgba(22, 163, 74, 0.3);
+                border-radius: 13px; padding: 0.55rem 0.75rem; margin-bottom: 0.75rem;
+            }
+            .nutri-soma-box {
+                background: var(--surface-solid, #ffffff);
+                border: 1.5px solid var(--line, #e2e8f0);
+                border-radius: 15px; padding: 0.8rem;
+                display: flex; flex-direction: column; align-items: center; gap: 0.55rem;
             }
 
             /* === ATLAS ANATÓMICO HD POR CAPAS === */
@@ -182,7 +249,12 @@
 
             @media (max-width: 900px) {
                 .atlas-main-grid, .clin-grid-2 { grid-template-columns: 1fr; }
-                .clin-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .clin-kpi-row, .nutri-calc-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            @media (max-width: 768px) {
+                .nutri-macro-cards { grid-template-columns: 1fr; }
+                .nutri-comp-table td { padding: 0.38rem 0.35rem; font-size: 0.76rem; }
+                .nutri-comp-inp { max-width: 82px; font-size: 0.82rem !important; }
             }
             @media (max-width: 600px) {
                 #modalSuiteClinicaProCDM .modal-window { padding: 0.8rem !important; }
@@ -208,7 +280,7 @@
         return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
     }
 
-  function obtenerPerfilDisciplina(especialidad) {
+    function obtenerPerfilDisciplina(especialidad) {
         const k = normStr(especialidad);
         const customColor = typeof window.colorEspecialidadConsultorio === "function"
             ? window.colorEspecialidadConsultorio(especialidad)
@@ -263,6 +335,11 @@
         sigDibujo: false
     };
 
+    const stNutri = {
+        editAntroId: null,
+        curvaMetrica: "peso" // "peso" | "grasa" | "musculo"
+    };
+
     function escHtml(s) {
         return String(s ?? "")
             .replace(/&/g, "&amp;")
@@ -307,6 +384,17 @@
         return { txt: "Obesidad", col: "#ef4444" };
     }
 
+    function numNutri(v) {
+        if (v === null || v === undefined || v === "") return null;
+        const n = parseFloat(String(v).replace(",", "."));
+        return isNaN(n) ? null : n;
+    }
+
+    function fmtDecAR(n, dec = 1) {
+        if (n === null || n === undefined || isNaN(n)) return "-";
+        return Number(n).toFixed(dec).replace(".", ",");
+    }
+
     function resolverMutualPaciente(db, p) {
         return typeof window.buscarMutualConsultorioCDM === "function"
             ? window.buscarMutualConsultorioCDM(db, p.mutualId, p.especialidad)
@@ -328,6 +416,8 @@
         if (!Array.isArray(p.consentimientos)) p.consentimientos = [];
         if (!Array.isArray(p.recetas)) p.recetas = [];
         if (!Array.isArray(p.estudios)) p.estudios = [];
+        if (!Array.isArray(p.isak)) p.isak = [];
+        if (!p.sexoBiologico) p.sexoBiologico = "F";
 
         if (!p.evalFisica || typeof p.evalFisica !== "object") {
             p.evalFisica = { motivo: "", mecanismo: "", pruebas: "", rom: "", diagnostico: p.diagnostico || "" };
@@ -358,9 +448,21 @@
                 peso: Number(p.pesoInicial),
                 talla: Number(p.tallaCm),
                 imc: imcIni,
-                grasa: "", musculo: "", cintura: "", cadera: "", token: "",
+                grasa: "", grasaVisc: "", musculo: "", cintura: "", cadera: "", token: "",
                 nota: "Medición inicial de ingreso"
             });
+        }
+
+        if (!p.calculoNutri || typeof p.calculoNutri !== "object") {
+            p.calculoNutri = {
+                formula: "mifflin",
+                actividad: 1.375,
+                usarPesoAjustado: false,
+                ajusteKcal: -300,
+                modoMacros: "gkg",
+                protVal: 1.6,
+                grasVal: 0.8
+            };
         }
 
         if (!p.habitosNutri || typeof p.habitosNutri !== "object") {
@@ -370,7 +472,12 @@
         }
 
         if (!p.planNutri || typeof p.planNutri !== "object") {
-            p.planNutri = { objetivo: p.objetivoNutricion || "Educación Alimentaria", kcal: "", prot: "", carb: "", grasas: "", agua: "2.5 L", desayuno: "", colacionAM: "", almuerzo: "", merienda: "", cena: "", colacionPM: "", suplementacion: "" };
+            p.planNutri = {
+                objetivo: p.objetivoNutricion || "Educación Alimentaria",
+                kcal: "", prot: "", carb: "", grasas: "", agua: "2.5 L",
+                desayuno: "", colacionAM: "", almuerzo: "", merienda: "", cena: "", colacionPM: "",
+                suplementacion: "", incluirEquivalencias: true
+            };
         }
     }
 
@@ -418,6 +525,7 @@
         stClin.pacId = Number(idPac);
         stClin.hallazgoPendiente = null;
         stClin.highlightId = null;
+        stNutri.editAntroId = null;
 
         const { db, p } = obtenerPacienteActivo();
         if (!p) {
@@ -467,6 +575,8 @@
         if (perfil.tipo === "nutricion") {
             return [
                 { id: "principal", lbl: `⚖️ Antropometría (${p.antropometria.length})` },
+                { id: "calc_nutri", lbl: `🧮 Fórmulas TMB / GET` },
+                { id: "isak_nutri", lbl: `📐 ISAK / Somatocarta` },
                 { id: "plan_nutri", lbl: `🥗 Plan Alimentario` },
                 { id: "habitos_nutri", lbl: `📋 Hábitos y Alergias` },
                 ...(verCons ? [{ id: "consentimiento", lbl: `✍️ Consentimiento (${p.consentimientos.length})` }] : []),
@@ -545,7 +655,9 @@
             else if (perfil.tipo === "nutricion") renderTabAntropometriaNutri(cont, db, p);
             else if (perfil.tipo === "fisico") renderTabSesionesFisicoEva(cont, db, p);
             else renderTabSesionesGenericas(cont, db, p);
-        } else if (stClin.tab === "mapa") renderTabAtlasHD(cont, db, p);
+        } else if (stClin.tab === "calc_nutri") renderTabCalculadorasNutri(cont, db, p);
+        else if (stClin.tab === "isak_nutri") renderTabIsakSomatocartaNutri(cont, db, p);
+        else if (stClin.tab === "mapa") renderTabAtlasHD(cont, db, p);
         else if (stClin.tab === "eval_fisica") renderTabEvalFisica(cont, db, p);
         else if (stClin.tab === "anamnesis_psico") renderTabAnamnesisPsico(cont, db, p);
         else if (stClin.tab === "genograma") renderTabGenograma(cont, db, p);
@@ -556,7 +668,7 @@
     }
 
     // =====================================================================
-    // 4. HELPER DE CURVA SVG REUTILIZABLE (EVA / ÁNIMO / PESO)
+    // 4. HELPER DE CURVA SVG REUTILIZABLE (EVA / ÁNIMO / PESO / GRASA / MÚSCULO)
     // =====================================================================
     function construirCurvaSVG({ titulo, puntos, minY, maxY, colorLinea, invertirColor = false, sufijo = "" }) {
         if (!Array.isArray(puntos) || puntos.length < 2) return "";
@@ -577,7 +689,7 @@
 
         return `
             <div class="clin-chart-box">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-size:0.74rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-size:0.74rem; gap:0.4rem; flex-wrap:wrap;">
                     <b>${titulo}</b>
                     <span class="badge ${positivo ? "badge-ok" : "badge-warn"}">
                         Inicio: ${coords[0].valor}${sufijo} ➔ Actual: ${coords[coords.length - 1].valor}${sufijo} (${diff > 0 ? "+" : ""}${diff}${sufijo})
@@ -848,60 +960,282 @@
     };
 
     // =====================================================================
-    // 6. PERFIL NUTRICIÓN: ANTROPOMETRÍA + PLAN ALIMENTARIO + HÁBITOS
+    // 6. PERFIL NUTRICIÓN PRO: ANTROPOMETRÍA COMPARATIVA + TMB/GET/MACROS
+    //    + ISAK/SOMATOCARTA SVG + PLANTILLAS Y EQUIVALENCIAS
     // =====================================================================
+    const PLANTILLAS_NUTRI_BASE = [
+        {
+            id: "base_descenso",
+            nombre: "🔥 Descenso Saludable (~1600 kcal)",
+            objetivo: "Descenso de Peso",
+            kcal: "1600 kcal", prot: "120 g", carb: "155 g", grasas: "55 g", agua: "2.5 L",
+            desayuno: "Infusión con leche descremada + 2 tostadas integrales con queso untable light y 1 huevo revuelto.",
+            colacionAM: "1 fruta de estación + 15 g de frutos secos.",
+            almuerzo: "150 g de proteína magra (pollo, pescado o carne magra) + ½ plato de vegetales crudos/cocidos + 1 porción chica de arroz integral o papa (100 g cocidos) + 1 cda aceite de oliva.",
+            merienda: "Yogur natural o descremado + 3 cdas de avena + 1 fruta picada.",
+            cena: "Omelette de 2 huevos y claras o 150 g de pescado/pollo + vegetales salteados o ensalada completa + 1 cda de semillas.",
+            suplementacion: "Opcional según laboratorio (Vitamina D / Omega 3)."
+        },
+        {
+            id: "base_recomp",
+            nombre: "⚡ Recomposición / Deportivo (~2150 kcal)",
+            objetivo: "Recomposición Corporal",
+            kcal: "2150 kcal", prot: "150 g", carb: "245 g", grasas: "65 g", agua: "3.0 L",
+            desayuno: "Café/mate + 2 huevos + 2 rebanadas de pan integral + palta + 1 fruta.",
+            colacionAM: "Pre-entreno: 1 banana o 2 tortitas de arroz con dulce/miel (60 min antes).",
+            almuerzo: "180 g de carne magra/pollo + 150 g cocidos de arroz, fideos o legumbres + vegetales variados + 1 cda aceite de oliva.",
+            merienda: "Licuado o bowl de yogur con 40 g de avena, fruta y 20 g de frutos secos (o 1 scoop proteína).",
+            cena: "180 g de pescado, pollo o carne + batata/calabaza al horno + ensalada verde.",
+            suplementacion: "Creatina monohidrato 5 g/día + hidratación con electrolitos en entrenamientos >60 min."
+        },
+        {
+            id: "base_hipertrofia",
+            nombre: "💪 Hipertrofia / Masa Muscular (~2700 kcal)",
+            objetivo: "Hipertrofia / Masa Muscular",
+            kcal: "2700 kcal", prot: "165 g", carb: "340 g", grasas: "75 g", agua: "3.2 L",
+            desayuno: "Panqueque de avena (60 g) con 2 huevos, 1 banana y 1 cda de pasta de maní + infusión con leche.",
+            colacionAM: "Sándwich integral de pollo/queso o yogur bebible + puñado de frutos secos (30 g).",
+            almuerzo: "200 g de pollo/carne + 220 g cocidos de pasta, arroz o papas + vegetales + aceite de oliva.",
+            merienda: "Tostadas integrales con queso y huevo + licuado de leche, fruta y avena.",
+            cena: "200 g de proteína magra + 180 g cocidos de arroz/batata + vegetales salteados.",
+            suplementacion: "Creatina 5 g/día + proteína whey post-entreno si no llega con comidas."
+        }
+    ];
+
+    const GUIA_EQUIVALENCIAS_NUTRI = [
+        { grupo: "🥩 Proteínas (1 porción)", opciones: "150 g pollo/pescado/carne magra = 3 huevos = 150 g tofu/soja texturizada = 1 lata atún al natural + 1 huevo." },
+        { grupo: "🍚 Carbohidratos (1 porción)", opciones: "100 g cocidos arroz/fideos/quinoa = 150 g papa/batata = 120 g legumbres cocidas = 2 rebanadas pan integral." },
+        { grupo: "🥑 Grasas saludables (1 porción)", opciones: "1 cda aceite de oliva = ¼ palta mediana = 15 g frutos secos = 1 cda semillas o pasta de maní sin azúcar." }
+    ];
+
+    function obtenerClavePlantillasNutri() {
+        const club = typeof obtenerClaveClubActivoCDM === "function"
+            ? obtenerClaveClubActivoCDM()
+            : (sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
+        return `cdm_plantillas_nutri_v1_${club}`;
+    }
+
+    function obtenerPlantillasNutriCustom() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(obtenerClavePlantillasNutri()) || "[]");
+            return Array.isArray(arr) ? arr : [];
+        } catch { return []; }
+    }
+
+    function guardarPlantillasNutriCustom(arr) {
+        try { localStorage.setItem(obtenerClavePlantillasNutri(), JSON.stringify(arr)); } catch {}
+    }
+
+    function formatearDiffNutriHTML({ actual, anterior, unidad = "", idealBajar = true, pesoAct = null, pesoAnt = null, esPctDePeso = false }) {
+        const a = numNutri(actual);
+        const b = numNutri(anterior);
+        if (a === null || b === null) return `<span style="color:#64748b;">—</span>`;
+        const d = Math.round((a - b) * 10) / 10;
+        if (d === 0) return `<span style="color:#64748b;">= 0,0 ${unidad}</span>`;
+
+        const flecha = d > 0 ? "▲" : "▼";
+        const signo = d > 0 ? "+" : "";
+        let extraKg = "";
+        if (esPctDePeso && pesoAct && pesoAnt) {
+            const kgAct = (pesoAct * a) / 100;
+            const kgAnt = (pesoAnt * b) / 100;
+            const dKg = Math.round((kgAct - kgAnt) * 10) / 10;
+            extraKg = ` (${dKg > 0 ? "+" : ""}${fmtDecAR(dKg)} kg)`;
+        }
+        const esBueno = idealBajar ? d < 0 : d > 0;
+        const col = esBueno ? "#059669" : "#dc2626";
+        return `<span style="color:${col}; font-weight:800;">${flecha} ${signo}${fmtDecAR(d)} ${unidad}${extraKg}</span>`;
+    }
+
     function renderTabAntropometriaNutri(cont, db, p) {
-        const asc = [...p.antropometria].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+        const asc = [...p.antropometria].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")) || (Number(a.id) - Number(b.id)));
         const desc = [...asc].reverse();
         const ult = desc[0] || null;
-        const imcInfo = ult ? clasificarIMC(ult.imc) : { txt: "Sin registros", col: "#64748b" };
+        const penult = desc[1] || null;
 
-        const pesos = asc.filter(a => a.peso > 0).map(a => ({ valor: Number(a.peso), lbl: String(a.fecha || "").slice(5) }));
-        const minP = pesos.length ? Math.floor(Math.min(...pesos.map(x => x.valor)) - 3) : 40;
-        const maxP = pesos.length ? Math.ceil(Math.max(...pesos.map(x => x.valor)) + 3) : 100;
+        const idxEdit = stNutri.editAntroId ? asc.findIndex(x => Number(x.id) === Number(stNutri.editAntroId)) : -1;
+        const editObj = idxEdit >= 0 ? asc[idxEdit] : null;
+        const refAnt = editObj ? (idxEdit > 0 ? asc[idxEdit - 1] : null) : ult;
+
+        const imcInfo = ult ? clasificarIMC(ult.imc) : { txt: "Sin registros", col: "#64748b" };
+        const grasaKgUlt = (ult?.peso && numNutri(ult.grasa) !== null) ? ((ult.peso * numNutri(ult.grasa)) / 100) : null;
+        const muscKgUlt = (ult?.peso && numNutri(ult.musculo) !== null) ? ((ult.peso * numNutri(ult.musculo)) / 100) : null;
+        const ictUlt = (numNutri(ult?.cintura) && numNutri(ult?.talla)) ? (numNutri(ult.cintura) / numNutri(ult.talla)) : null;
+
+        const metricaCfg = {
+            peso: { tit: "📉 Evolución de Peso Corporal (kg)", col: "#16a34a", inv: true, suf: " kg", get: a => numNutri(a.peso) },
+            grasa: { tit: "📉 Evolución de Masa Grasa (%)", col: "#f59e0b", inv: true, suf: "%", get: a => numNutri(a.grasa) },
+            musculo: { tit: "📈 Evolución de Masa Muscular (%)", col: "#0284c7", inv: false, suf: "%", get: a => numNutri(a.musculo) }
+        }[stNutri.curvaMetrica] || { tit: "📉 Evolución de Peso Corporal (kg)", col: "#16a34a", inv: true, suf: " kg", get: a => numNutri(a.peso) };
+
+        const pts = asc.map(a => ({ valor: metricaCfg.get(a), lbl: String(a.fecha || "").slice(5) })).filter(x => x.valor !== null && x.valor > 0);
+        const minY = pts.length ? Math.floor(Math.min(...pts.map(x => x.valor)) - 2) : 0;
+        const maxY = pts.length ? Math.ceil(Math.max(...pts.map(x => x.valor)) + 2) : 100;
+
+        const valFec = editObj ? editObj.fecha : hoyISO();
+        const valPeso = editObj ? (editObj.peso ?? "") : (ult?.peso ?? "");
+        const valTalla = editObj ? (editObj.talla ?? "") : (ult?.talla ?? "");
+        const valGrasa = editObj ? (editObj.grasa ?? "") : "";
+        const valVisc = editObj ? (editObj.grasaVisc ?? "") : "";
+        const valMusc = editObj ? (editObj.musculo ?? "") : "";
+        const valCint = editObj ? (editObj.cintura ?? "") : "";
+        const valCad = editObj ? (editObj.cadera ?? "") : "";
+        const valTok = editObj ? (editObj.token ?? "") : "";
+        const valNota = editObj ? (editObj.nota ?? "") : "";
 
         cont.innerHTML = `
             <div class="clin-kpi-row">
-                <div class="clin-kpi" style="border-top-color:#16a34a;"><small>Peso Actual</small><strong>${ult?.peso ? `${ult.peso} kg` : "-"}</strong></div>
-                <div class="clin-kpi" style="border-top-color:${imcInfo.col};"><small>IMC (${imcInfo.txt})</small><strong>${ult?.imc || "-"}</strong></div>
-                <div class="clin-kpi" style="border-top-color:#f59e0b;"><small>% Grasa / % Músculo</small><strong>${ult?.grasa || "-"}% / ${ult?.musculo || "-"}%</strong></div>
-                <div class="clin-kpi" style="border-top-color:#0284c7;"><small>Cintura / Cadera</small><strong>${ult?.cintura || "-"} / ${ult?.cadera || "-"} cm</strong></div>
+                <div class="clin-kpi" style="border-top-color:#16a34a;">
+                    <small>Peso Actual</small>
+                    <strong>${ult?.peso ? `${fmtDecAR(ult.peso)} kg` : "-"}</strong>
+                    <small style="margin-top:2px; font-size:0.68rem;">${ult && penult ? formatearDiffNutriHTML({ actual: ult.peso, anterior: penult.peso, unidad: "kg", idealBajar: true }) : "Sin control previo"}</small>
+                </div>
+                <div class="clin-kpi" style="border-top-color:${imcInfo.col};">
+                    <small>IMC (${imcInfo.txt})</small>
+                    <strong>${ult?.imc ? fmtDecAR(ult.imc) : "-"}</strong>
+                    <small style="margin-top:2px; font-size:0.68rem;">${ictUlt ? `ICT: ${fmtDecAR(ictUlt, 2)} (${ictUlt < 0.5 ? "Saludable" : ictUlt < 0.6 ? "Riesgo mod." : "Riesgo alto"})` : (ult?.talla ? `Talla: ${ult.talla} cm` : "-")}</small>
+                </div>
+                <div class="clin-kpi" style="border-top-color:#f59e0b;">
+                    <small>Grasa % / Visceral</small>
+                    <strong>${numNutri(ult?.grasa) !== null ? `${fmtDecAR(ult.grasa)}%` : "-"}${numNutri(ult?.grasaVisc) !== null ? ` • V:${fmtDecAR(ult.grasaVisc)}` : ""}</strong>
+                    <small style="margin-top:2px; font-size:0.68rem;">${grasaKgUlt !== null ? `${fmtDecAR(grasaKgUlt)} kg` : "-"}${ult && penult && numNutri(ult.grasa) !== null && numNutri(penult.grasa) !== null ? ` • ${formatearDiffNutriHTML({ actual: ult.grasa, anterior: penult.grasa, unidad: "%", idealBajar: true, pesoAct: ult.peso, pesoAnt: penult.peso, esPctDePeso: true })}` : ""}</small>
+                </div>
+                <div class="clin-kpi" style="border-top-color:#0284c7;">
+                    <small>Músculo % / Cintura</small>
+                    <strong>${numNutri(ult?.musculo) !== null ? `${fmtDecAR(ult.musculo)}%` : "-"}${numNutri(ult?.cintura) !== null ? ` • ${ult.cintura}cm` : ""}</strong>
+                    <small style="margin-top:2px; font-size:0.68rem;">${muscKgUlt !== null ? `${fmtDecAR(muscKgUlt)} kg` : "-"}${ult && penult && numNutri(ult.musculo) !== null && numNutri(penult.musculo) !== null ? ` • ${formatearDiffNutriHTML({ actual: ult.musculo, anterior: penult.musculo, unidad: "%", idealBajar: false, pesoAct: ult.peso, pesoAnt: penult.peso, esPctDePeso: true })}` : ""}</small>
+                </div>
             </div>
 
-            <form class="clin-box" onsubmit="guardarControlNutriPro(event)">
-                <strong style="display:block; font-size:0.86rem; margin-bottom:0.55rem;">⚖️ Nuevo Control Antropométrico</strong>
-                <div class="grid-4" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(125px, 1fr)); gap:0.5rem; margin-bottom:0.55rem;">
-                    <div class="field"><label>Fecha *</label><input type="date" id="nuFec" value="${hoyISO()}" required></div>
-                    <div class="field"><label>Peso (kg) *</label><input type="number" step="0.1" id="nuPeso" required placeholder="Ej: 72.5" value="${ult?.peso || ""}"></div>
-                    <div class="field"><label>Talla (cm) *</label><input type="number" step="0.5" id="nuTalla" required placeholder="Ej: 170" value="${ult?.talla || ""}"></div>
-                    <div class="field"><label>% Grasa</label><input type="number" step="0.1" id="nuGrasa" placeholder="Ej: 22.4"></div>
-                    <div class="field"><label>% Músculo</label><input type="number" step="0.1" id="nuMusc" placeholder="Ej: 39.0"></div>
-                    <div class="field"><label>Cintura (cm)</label><input type="number" step="0.5" id="nuCint" placeholder="Ej: 82"></div>
-                    <div class="field"><label>Cadera (cm)</label><input type="number" step="0.5" id="nuCad" placeholder="Ej: 98"></div>
-                    <div class="field"><label>🔑 Token (opc.)</label><input type="text" id="nuTok" placeholder="Opcional"></div>
+            <form class="clin-box" onsubmit="guardarControlNutriPro(event)"
+                data-ant-peso="${refAnt?.peso ?? ""}" data-ant-talla="${refAnt?.talla ?? ""}"
+                data-ant-grasa="${refAnt?.grasa ?? ""}" data-ant-visc="${refAnt?.grasaVisc ?? ""}"
+                data-ant-musc="${refAnt?.musculo ?? ""}" data-ant-cint="${refAnt?.cintura ?? ""}"
+                data-ant-cad="${refAnt?.cadera ?? ""}" id="formAntroNutriPro">
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.6rem;">
+                    <div>
+                        <strong style="font-size:0.9rem;">${editObj ? `✏️ Editando Control del ${escHtml(editObj.fecha)}` : "⚖️ Nuevo Control Comparativo"}</strong>
+                        <small style="display:block; color:var(--ink-500); font-size:0.73rem;">
+                            ${refAnt ? `Comparando en vivo contra el control del <b>${escHtml(refAnt.fecha)}</b>` : "Primer control registrado del paciente"}
+                        </small>
+                    </div>
+                    <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                        ${editObj ? `<button type="button" class="btn btn-ghost btn-sm" onclick="cancelarEdicionAntroNutri()">Cancelar edición</button>` : ""}
+                        ${ult ? `<button type="button" class="btn btn-secondary btn-sm" onclick="imprimirVisitaNutriA4(${editObj ? editObj.id : ult.id})">🖨️ Imprimir Visita</button>` : ""}
+                        ${ult ? `<button type="button" class="btn btn-whatsapp btn-sm" onclick="enviarEvolucionNutriWA()">📲 Evolución WA</button>` : ""}
+                        <button type="button" class="btn btn-primary btn-sm" style="background:#16a34a; border-color:#16a34a;" onclick="cambiarTabSuiteClinica('calc_nutri')">🧮 Calcular TMB/GET →</button>
+                    </div>
                 </div>
-                <div class="field" style="margin-bottom:0.65rem;"><label>Evolución / Adherencia al Plan</label><input type="text" id="nuNota" placeholder="Ej: Buena adherencia, bajó 1.2 kg de grasa manteniendo masa muscular..."></div>
-                <button type="submit" class="btn btn-ok btn-sm" style="width:100%;">💾 Registrar Control Antropométrico</button>
+
+                <div class="grid-3" style="margin-bottom:0.55rem;">
+                    <div class="field"><label>Fecha Visita *</label><input type="date" id="nuFec" value="${escHtml(valFec)}" required></div>
+                    <div class="field"><label>Sexo Biológico (fórmulas)</label>
+                        <select id="nuSexo" onchange="actualizarSexoNutriRapido(this.value)">
+                            <option value="F" ${p.sexoBiologico === "F" ? "selected" : ""}>Femenino</option>
+                            <option value="M" ${p.sexoBiologico === "M" ? "selected" : ""}>Masculino</option>
+                        </select>
+                    </div>
+                    <div class="field"><label>🔑 Token / Orden (opc.)</label><input type="text" id="nuTok" value="${escHtml(valTok)}" placeholder="Opcional"></div>
+                </div>
+
+                <div style="overflow-x:auto; margin-bottom:0.65rem;">
+                    <table class="nutri-comp-table">
+                        <thead>
+                            <tr>
+                                <th>Medición</th>
+                                <th>Anterior${refAnt ? ` (${escHtml(refAnt.fecha.slice(5))})` : ""}</th>
+                                <th>Actual</th>
+                                <th style="text-align:right;">Diferencia (en vivo)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Peso (kg) *</td>
+                                <td>${refAnt?.peso ? `${fmtDecAR(refAnt.peso)} kg` : "-"}</td>
+                                <td><input type="number" step="0.1" id="nuPeso" class="nutri-comp-inp" required value="${escHtml(valPeso)}" placeholder="72.5" oninput="nutriRecalcDiffsLive()"></td>
+                                <td id="nuDiffPeso">—</td>
+                            </tr>
+                            <tr>
+                                <td>Altura (cm) *</td>
+                                <td>${refAnt?.talla ? `${fmtDecAR(refAnt.talla)} cm` : "-"}</td>
+                                <td><input type="number" step="0.5" id="nuTalla" class="nutri-comp-inp" required value="${escHtml(valTalla)}" placeholder="170" oninput="nutriRecalcDiffsLive()"></td>
+                                <td id="nuDiffImc">—</td>
+                            </tr>
+                            <tr>
+                                <td>Grasa (%)</td>
+                                <td>${numNutri(refAnt?.grasa) !== null ? `${fmtDecAR(refAnt.grasa)} %` : "-"}</td>
+                                <td><input type="number" step="0.1" id="nuGrasa" class="nutri-comp-inp" value="${escHtml(valGrasa)}" placeholder="18.5" oninput="nutriRecalcDiffsLive()"></td>
+                                <td id="nuDiffGrasa">—</td>
+                            </tr>
+                            <tr>
+                                <td>Grasa Visceral</td>
+                                <td>${numNutri(refAnt?.grasaVisc) !== null ? fmtDecAR(refAnt.grasaVisc) : "-"}</td>
+                                <td><input type="number" step="0.5" id="nuVisc" class="nutri-comp-inp" value="${escHtml(valVisc)}" placeholder="6" oninput="nutriRecalcDiffsLive()"></td>
+                                <td id="nuDiffVisc">—</td>
+                            </tr>
+                            <tr>
+                                <td>Músculo (%)</td>
+                                <td>${numNutri(refAnt?.musculo) !== null ? `${fmtDecAR(refAnt.musculo)} %` : "-"}</td>
+                                <td><input type="number" step="0.1" id="nuMusc" class="nutri-comp-inp" value="${escHtml(valMusc)}" placeholder="41.0" oninput="nutriRecalcDiffsLive()"></td>
+                                <td id="nuDiffMusc">—</td>
+                            </tr>
+                            <tr>
+                                <td>Cintura (cm)</td>
+                                <td>${numNutri(refAnt?.cintura) !== null ? `${fmtDecAR(refAnt.cintura)} cm` : "-"}</td>
+                                <td><input type="number" step="0.5" id="nuCint" class="nutri-comp-inp" value="${escHtml(valCint)}" placeholder="80" oninput="nutriRecalcDiffsLive()"></td>
+                                <td id="nuDiffCint">—</td>
+                            </tr>
+                            <tr>
+                                <td>Cadera (cm)</td>
+                                <td>${numNutri(refAnt?.cadera) !== null ? `${fmtDecAR(refAnt.cadera)} cm` : "-"}</td>
+                                <td><input type="number" step="0.5" id="nuCad" class="nutri-comp-inp" value="${escHtml(valCad)}" placeholder="96" oninput="nutriRecalcDiffsLive()"></td>
+                                <td id="nuDiffCad">—</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="field" style="margin-bottom:0.65rem;">
+                    <label>Observaciones / Adherencia al Plan</label>
+                    <input type="text" id="nuNota" value="${escHtml(valNota)}" placeholder="Ej: Excelente recomposición, bajó grasa visceral y ganó masa muscular...">
+                </div>
+
+                <button type="submit" class="btn btn-ok btn-sm" style="width:100%;">
+                    💾 ${editObj ? "Guardar Cambios del Control" : "Registrar Control Antropométrico"}
+                </button>
             </form>
 
-            ${construirCurvaSVG({ titulo: "📉 Evolución de Peso Corporal (kg)", puntos: pesos, minY: minP, maxY: maxP, colorLinea: "#16a34a", invertirColor: true, sufijo: " kg" })}
+            ${asc.length >= 2 ? `
+                <div style="display:flex; gap:0.35rem; margin-bottom:0.45rem; flex-wrap:wrap;">
+                    <button type="button" class="nutri-goal-pill ${stNutri.curvaMetrica === "peso" ? "active" : ""}" onclick="cambiarCurvaNutriMetrica('peso')">⚖️ Peso (kg)</button>
+                    <button type="button" class="nutri-goal-pill ${stNutri.curvaMetrica === "grasa" ? "active" : ""}" onclick="cambiarCurvaNutriMetrica('grasa')">🔥 Grasa (%)</button>
+                    <button type="button" class="nutri-goal-pill ${stNutri.curvaMetrica === "musculo" ? "active" : ""}" onclick="cambiarCurvaNutriMetrica('musculo')">💪 Músculo (%)</button>
+                </div>
+                ${construirCurvaSVG({ titulo: metricaCfg.tit, puntos: pts, minY, maxY, colorLinea: metricaCfg.col, invertirColor: metricaCfg.inv, sufijo: metricaCfg.suf })}
+            ` : ""}
 
-            <div class="table-wrap" style="max-height:240px; overflow-y:auto;">
-                <table class="app-table" style="font-size:0.79rem;">
-                    <thead><tr><th>Fecha</th><th>Peso / Talla</th><th>IMC</th><th>% Grasa / Músc.</th><th>Cintura / Cadera</th><th>Nota</th><th></th></tr></thead>
+            <div class="table-wrap" style="max-height:250px; overflow-y:auto;">
+                <table class="app-table" style="font-size:0.78rem;">
+                    <thead><tr><th>Fecha</th><th>Peso / Talla</th><th>IMC</th><th>Grasa / Visc.</th><th>Músculo</th><th>Cint. / Cad.</th><th>Nota</th><th style="text-align:right;">Acción</th></tr></thead>
                     <tbody>
-                        ${desc.length === 0 ? `<tr><td colspan="7"><div class="empty-box" style="padding:0.9rem;">Sin mediciones cargadas todavía.</div></td></tr>` :
+                        ${desc.length === 0 ? `<tr><td colspan="8"><div class="empty-box" style="padding:0.9rem;">Sin mediciones cargadas todavía.</div></td></tr>` :
                         desc.map(a => {
                             const ci = clasificarIMC(a.imc);
                             return `
-                                <tr>
+                                <tr style="${Number(stNutri.editAntroId) === Number(a.id) ? "background:rgba(22,163,74,0.09);" : ""}">
                                     <td><b>${escHtml(a.fecha)}</b></td>
-                                    <td><b>${a.peso} kg</b> • ${a.talla} cm</td>
-                                    <td><span class="badge" style="background:${ci.col}; color:#fff;">${a.imc} (${ci.txt})</span></td>
-                                    <td>${a.grasa || "-"}% / ${a.musculo || "-"}%</td>
+                                    <td><b>${fmtDecAR(a.peso)} kg</b> • ${a.talla} cm</td>
+                                    <td><span class="badge" style="background:${ci.col}; color:#fff;">${fmtDecAR(a.imc)} (${ci.txt})</span></td>
+                                    <td>${numNutri(a.grasa) !== null ? `${fmtDecAR(a.grasa)}%` : "-"} / ${numNutri(a.grasaVisc) !== null ? fmtDecAR(a.grasaVisc) : "-"}</td>
+                                    <td>${numNutri(a.musculo) !== null ? `${fmtDecAR(a.musculo)}%` : "-"}</td>
                                     <td>${a.cintura || "-"} / ${a.cadera || "-"} cm</td>
                                     <td>${escHtml(a.nota || "-")}</td>
-                                    <td><button type="button" class="btn btn-danger btn-sm" style="min-height:24px; padding:0 6px;" onclick="eliminarControlNutriPro(${a.id})">✕</button></td>
+                                    <td style="text-align:right; white-space:nowrap;">
+                                        <button type="button" class="btn btn-ghost btn-sm" style="min-height:24px; padding:0 6px;" onclick="editarControlNutriPro(${a.id})" title="Editar visita">✏️</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" style="min-height:24px; padding:0 6px;" onclick="imprimirVisitaNutriA4(${a.id})" title="Imprimir visita A4">🖨️</button>
+                                        <button type="button" class="btn btn-danger btn-sm" style="min-height:24px; padding:0 6px;" onclick="eliminarControlNutriPro(${a.id})" title="Eliminar visita">✕</button>
+                                    </td>
                                 </tr>
                             `;
                         }).join("")}
@@ -909,46 +1243,903 @@
                 </table>
             </div>
         `;
+        nutriRecalcDiffsLive();
     }
+
+    window.nutriRecalcDiffsLive = function () {
+        const form = document.getElementById("formAntroNutriPro");
+        if (!form) return;
+        const antPeso = numNutri(form.dataset.antPeso);
+        const antGrasa = numNutri(form.dataset.antGrasa);
+        const antVisc = numNutri(form.dataset.antVisc);
+        const antMusc = numNutri(form.dataset.antMusc);
+        const antCint = numNutri(form.dataset.antCint);
+        const antCad = numNutri(form.dataset.antCad);
+
+        const peso = numNutri(document.getElementById("nuPeso")?.value);
+        const talla = numNutri(document.getElementById("nuTalla")?.value);
+        const grasa = numNutri(document.getElementById("nuGrasa")?.value);
+        const visc = numNutri(document.getElementById("nuVisc")?.value);
+        const musc = numNutri(document.getElementById("nuMusc")?.value);
+        const cint = numNutri(document.getElementById("nuCint")?.value);
+        const cad = numNutri(document.getElementById("nuCad")?.value);
+
+        const setH = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+
+        setH("nuDiffPeso", formatearDiffNutriHTML({ actual: peso, anterior: antPeso, unidad: "kg", idealBajar: true }));
+
+        if (peso && talla && talla > 0) {
+            const imc = Math.round((peso / Math.pow(talla / 100, 2)) * 10) / 10;
+            const ci = clasificarIMC(imc);
+            setH("nuDiffImc", `<span class="badge" style="background:${ci.col}; color:#fff; font-size:0.68rem;">IMC ${fmtDecAR(imc)} • ${ci.txt}</span>`);
+        } else {
+            setH("nuDiffImc", `<span style="color:#64748b;">—</span>`);
+        }
+
+        setH("nuDiffGrasa", formatearDiffNutriHTML({ actual: grasa, anterior: antGrasa, unidad: "%", idealBajar: true, pesoAct: peso, pesoAnt: antPeso, esPctDePeso: true }));
+        setH("nuDiffVisc", formatearDiffNutriHTML({ actual: visc, anterior: antVisc, unidad: "pts", idealBajar: true }));
+        setH("nuDiffMusc", formatearDiffNutriHTML({ actual: musc, anterior: antMusc, unidad: "%", idealBajar: false, pesoAct: peso, pesoAnt: antPeso, esPctDePeso: true }));
+        setH("nuDiffCint", formatearDiffNutriHTML({ actual: cint, anterior: antCint, unidad: "cm", idealBajar: true }));
+        setH("nuDiffCad", formatearDiffNutriHTML({ actual: cad, anterior: antCad, unidad: "cm", idealBajar: true }));
+    };
+
+    window.actualizarSexoNutriRapido = function (sexo) {
+        const { db, p } = obtenerPacienteActivo();
+        if (!p) return;
+        p.sexoBiologico = sexo === "M" ? "M" : "F";
+        guardarDatosConsultorioCDM(db);
+    };
+
+    window.cambiarCurvaNutriMetrica = function (metrica) {
+        stNutri.curvaMetrica = metrica;
+        const { db, p } = obtenerPacienteActivo();
+        if (p) renderSuiteClinicaModal(db, p);
+    };
+
+    window.editarControlNutriPro = function (idA) {
+        stNutri.editAntroId = Number(idA);
+        const { db, p } = obtenerPacienteActivo();
+        if (p) renderSuiteClinicaModal(db, p);
+    };
+
+    window.cancelarEdicionAntroNutri = function () {
+        stNutri.editAntroId = null;
+        const { db, p } = obtenerPacienteActivo();
+        if (p) renderSuiteClinicaModal(db, p);
+    };
 
     window.guardarControlNutriPro = function (e) {
         e.preventDefault();
         const { db, p } = obtenerPacienteActivo();
         if (!p) return;
-        const peso = parseFloat(document.getElementById("nuPeso").value) || 0;
-        const talla = parseFloat(document.getElementById("nuTalla").value) || 0;
+        const peso = numNutri(document.getElementById("nuPeso").value) || 0;
+        const talla = numNutri(document.getElementById("nuTalla").value) || 0;
         const imc = talla > 0 ? Math.round((peso / Math.pow(talla / 100, 2)) * 10) / 10 : 0;
-        p.antropometria.push({
-            id: Date.now(),
+        const sexoSel = document.getElementById("nuSexo")?.value;
+        if (sexoSel) p.sexoBiologico = sexoSel;
+
+        const registro = {
+            id: stNutri.editAntroId || Date.now(),
             fecha: document.getElementById("nuFec").value || hoyISO(),
             peso, talla, imc,
             grasa: document.getElementById("nuGrasa").value.trim(),
+            grasaVisc: document.getElementById("nuVisc").value.trim(),
             musculo: document.getElementById("nuMusc").value.trim(),
             cintura: document.getElementById("nuCint").value.trim(),
             cadera: document.getElementById("nuCad").value.trim(),
             token: document.getElementById("nuTok").value.trim(),
             nota: document.getElementById("nuNota").value.trim()
-        });
+        };
+
+        if (stNutri.editAntroId) {
+            const idx = p.antropometria.findIndex(x => Number(x.id) === Number(stNutri.editAntroId));
+            if (idx >= 0) p.antropometria[idx] = registro;
+            stNutri.editAntroId = null;
+        } else {
+            p.antropometria.push(registro);
+        }
+
         guardarDatosConsultorioCDM(db);
-        if (typeof mostrarToast === "function") mostrarToast(`⚖️ Control guardado (IMC ${imc}).`);
+        if (typeof mostrarToast === "function") mostrarToast(`⚖️ Control guardado (IMC ${fmtDecAR(imc)}).`);
         renderSuiteClinicaModal(db, p);
     };
 
     window.eliminarControlNutriPro = function (idA) {
+        if (!confirm("🗑️ ¿Eliminar esta visita antropométrica?")) return;
         const { db, p } = obtenerPacienteActivo();
         if (!p) return;
         p.antropometria = p.antropometria.filter(x => Number(x.id) !== Number(idA));
+        if (Number(stNutri.editAntroId) === Number(idA)) stNutri.editAntroId = null;
         guardarDatosConsultorioCDM(db);
         renderSuiteClinicaModal(db, p);
     };
 
+    window.imprimirVisitaNutriA4 = function (idVisita) {
+        const { p } = obtenerPacienteActivo();
+        if (!p) return;
+        const asc = [...p.antropometria].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")) || (Number(a.id) - Number(b.id)));
+        const idx = asc.findIndex(x => Number(x.id) === Number(idVisita));
+        const act = idx >= 0 ? asc[idx] : asc[asc.length - 1];
+        if (!act) return;
+        const ant = idx > 0 ? asc[idx - 1] : null;
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Consultorio" };
+
+        const filaComp = (tit, vAnt, vAct, unid, idealBajar, esPct = false) => {
+            if (numNutri(vAct) === null && numNutri(vAnt) === null) return "";
+            const dHtml = formatearDiffNutriHTML({ actual: vAct, anterior: vAnt, unidad: unid, idealBajar, pesoAct: act.peso, pesoAnt: ant?.peso, esPctDePeso: esPct });
+            return `<tr>
+                <td style="font-weight:700;">${tit}</td>
+                <td>${numNutri(vAnt) !== null ? `${fmtDecAR(vAnt)} ${unid}` : "-"}</td>
+                <td><b>${numNutri(vAct) !== null ? `${fmtDecAR(vAct)} ${unid}` : "-"}</b></td>
+                <td>${dHtml}</td>
+            </tr>`;
+        };
+
+        const c = p.calculoNutri || {};
+        imprimirA4(`
+            <div style="border-bottom:2.5px solid #16a34a; padding-bottom:0.7rem; margin-bottom:0.95rem; display:flex; justify-content:space-between;">
+                <div>
+                    <div style="font-size:0.7rem; font-weight:800; color:#16a34a;">INFORME DE CONTROL ANTROPOMÉTRICO</div>
+                    <h2 style="margin:2px 0;">${escHtml(p.apellido)}, ${escHtml(p.nombre)}</h2>
+                    <small>${escHtml(lic.nombreEntidad)} • Edad: ${calcularEdad(p.fechaNacimiento)} años</small>
+                </div>
+                <div style="text-align:right; font-size:0.8rem;">
+                    <b>Visita:</b> ${escHtml(act.fecha)}<br>
+                    ${ant ? `<b>Control anterior:</b> ${escHtml(ant.fecha)}<br>` : ""}
+                    <b>IMC:</b> ${fmtDecAR(act.imc)} (${clasificarIMC(act.imc).txt})
+                </div>
+            </div>
+            <table style="margin-bottom:1rem;">
+                <thead><tr><th>Medición</th><th>Anterior</th><th>Actual</th><th>Diferencia</th></tr></thead>
+                <tbody>
+                    ${filaComp("Peso corporal", ant?.peso, act.peso, "kg", true)}
+                    ${filaComp("Altura", ant?.talla, act.talla, "cm", false)}
+                    ${filaComp("Grasa corporal", ant?.grasa, act.grasa, "%", true, true)}
+                    ${filaComp("Grasa visceral", ant?.grasaVisc, act.grasaVisc, "pts", true)}
+                    ${filaComp("Masa muscular", ant?.musculo, act.musculo, "%", false, true)}
+                    ${filaComp("Perímetro de cintura", ant?.cintura, act.cintura, "cm", true)}
+                    ${filaComp("Perímetro de cadera", ant?.cadera, act.cadera, "cm", true)}
+                </tbody>
+            </table>
+            ${c.ultimoResumen ? `<div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:0.65rem 0.85rem; font-size:0.82rem; margin-bottom:0.9rem;"><b>🧮 Requerimiento energético estimado:</b> ${escHtml(c.ultimoResumen)}</div>` : ""}
+            ${act.nota ? `<div style="font-size:0.84rem; margin-bottom:1.2rem;"><b>📝 Observaciones:</b> ${escHtml(act.nota)}</div>` : ""}
+            <div style="margin-top:2rem; text-align:right; font-size:0.78rem; color:#475569;">______________________________<br>${escHtml(lic.nombreEntidad)}</div>
+        `);
+    };
+
+    window.enviarEvolucionNutriWA = function () {
+        const { p } = obtenerPacienteActivo();
+        if (!p || !p.antropometria.length) return;
+        const asc = [...p.antropometria].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")) || (Number(a.id) - Number(b.id)));
+        const act = asc[asc.length - 1];
+        const ant = asc.length >= 2 ? asc[asc.length - 2] : null;
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Nutrición" };
+        const tel = String(p.whatsapp || "").replace(/\D/g, "");
+
+        const lineaDiff = (label, vAnt, vAct, unid, esPct = false) => {
+            const a = numNutri(vAct), b = numNutri(vAnt);
+            if (a === null) return "";
+            if (b === null) return `• *${label}:* ${fmtDecAR(a)} ${unid}`;
+            const d = Math.round((a - b) * 10) / 10;
+            const s = d > 0 ? `+${fmtDecAR(d)}` : fmtDecAR(d);
+            let extra = "";
+            if (esPct && act.peso && ant?.peso) {
+                const dKg = Math.round(((act.peso * a / 100) - (ant.peso * b / 100)) * 10) / 10;
+                extra = ` (${dKg > 0 ? "+" : ""}${fmtDecAR(dKg)} kg)`;
+            }
+            return `• *${label}:* ${fmtDecAR(a)} ${unid} (${s} ${unid}${extra})`;
+        };
+
+        const lineas = [
+            `📊 *EVOLUCIÓN NUTRICIONAL — ${p.nombre} ${p.apellido}*`,
+            `📅 Control del ${act.fecha}${ant ? ` (vs. ${ant.fecha})` : ""}`,
+            "",
+            lineaDiff("Peso", ant?.peso, act.peso, "kg"),
+            lineaDiff("Grasa corporal", ant?.grasa, act.grasa, "%", true),
+            lineaDiff("Grasa visceral", ant?.grasaVisc, act.grasaVisc, "pts"),
+            lineaDiff("Masa muscular", ant?.musculo, act.musculo, "%", true),
+            lineaDiff("Cintura", ant?.cintura, act.cintura, "cm"),
+            act.nota ? `\n📝 *Nota:* ${act.nota}` : "",
+            `\n¡Excelente trabajo! — *${lic.nombreEntidad}*`
+        ].filter(Boolean).join("\n");
+
+        window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(lineas)}` : `https://wa.me/?text=${encodeURIComponent(lineas)}`, "_blank");
+    };
+
+    // =====================================================================
+    // 6B. CALCULADORA METABÓLICA PRO (TMB, GET, PESO AJUSTADO, ÍNDICES Y MACROS)
+    // =====================================================================
+    function renderTabCalculadorasNutri(cont, db, p) {
+        const asc = [...p.antropometria].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")) || (Number(a.id) - Number(b.id)));
+        const ult = asc[asc.length - 1] || {};
+        const c = p.calculoNutri;
+        const edadCalc = calcularEdad(p.fechaNacimiento);
+        const edadIni = typeof edadCalc === "number" && edadCalc > 0 ? edadCalc : 30;
+
+        cont.innerHTML = `
+            <div class="clin-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.7rem;">
+                    <div>
+                        <strong style="font-size:0.92rem;">🧮 Calculadora Metabólica (TMB, GET y Macros)</strong>
+                        <small style="display:block; color:var(--ink-500); font-size:0.74rem;">
+                            Se precarga sola desde la última antropometría${ult.fecha ? ` (${escHtml(ult.fecha)})` : ""} y recalcula en tiempo real.
+                        </small>
+                    </div>
+                    <button type="button" class="btn btn-ok btn-sm" onclick="pasarCalculoNutriAlPlan()">⚡ Pasar Kcal y Macros al Plan →</button>
+                </div>
+
+                <div class="nutri-calc-hero">
+                    <div class="nutri-calc-card" style="border-top-color:#0284c7;">
+                        <small>Tasa Metabólica Basal (TMB)</small>
+                        <strong id="ncOutTMB">-</strong>
+                        <span id="ncOutTMBSub">kcal / día en reposo</span>
+                    </div>
+                    <div class="nutri-calc-card" style="border-top-color:#7c3aed;">
+                        <small>Gasto Energético Total (GET)</small>
+                        <strong id="ncOutGET">-</strong>
+                        <span id="ncOutGETSub">Mantenimiento</span>
+                    </div>
+                    <div class="nutri-calc-card" style="border-top-color:#16a34a;">
+                        <small>Calorías Objetivo</small>
+                        <strong id="ncOutObj" style="color:#15803d;">-</strong>
+                        <span id="ncOutObjSub">Meta diaria del plan</span>
+                    </div>
+                    <div class="nutri-calc-card" style="border-top-color:#0d9488;">
+                        <small>Agua Sugerida / Masa Magra</small>
+                        <strong id="ncOutAgua">-</strong>
+                        <span id="ncOutMagra">35 ml/kg</span>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(125px, 1fr)); gap:0.5rem; margin-bottom:0.65rem;">
+                    <div class="field"><label>Sexo</label>
+                        <select id="ncSexo" onchange="nutriRecalcFormulasLive()">
+                            <option value="F" ${p.sexoBiologico === "F" ? "selected" : ""}>Femenino</option>
+                            <option value="M" ${p.sexoBiologico === "M" ? "selected" : ""}>Masculino</option>
+                        </select>
+                    </div>
+                    <div class="field"><label>Edad (años)</label><input type="number" id="ncEdad" min="5" max="105" value="${edadIni}" oninput="nutriRecalcFormulasLive()"></div>
+                    <div class="field"><label>Peso (kg)</label><input type="number" step="0.1" id="ncPeso" value="${ult.peso || p.pesoInicial || ""}" placeholder="72.5" oninput="nutriRecalcFormulasLive()"></div>
+                    <div class="field"><label>Talla (cm)</label><input type="number" step="0.5" id="ncTalla" value="${ult.talla || p.tallaCm || ""}" placeholder="170" oninput="nutriRecalcFormulasLive()"></div>
+                    <div class="field"><label>% Grasa (opc.)</label><input type="number" step="0.1" id="ncGrasa" value="${escHtml(ult.grasa || "")}" placeholder="20.0" oninput="nutriRecalcFormulasLive()"></div>
+                    <div class="field"><label>Cintura / Cadera</label>
+                        <div style="display:flex; gap:4px;">
+                            <input type="number" step="0.5" id="ncCint" value="${escHtml(ult.cintura || "")}" placeholder="Cint" oninput="nutriRecalcFormulasLive()">
+                            <input type="number" step="0.5" id="ncCad" value="${escHtml(ult.cadera || "")}" placeholder="Cad" oninput="nutriRecalcFormulasLive()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-bottom:0.65rem;">
+                    <div class="field"><label>Fórmula de Cálculo (TMB)</label>
+                        <select id="ncFormula" onchange="nutriRecalcFormulasLive()">
+                            <option value="mifflin" ${c.formula === "mifflin" ? "selected" : ""}>Mifflin-St Jeor (estándar clínico actual)</option>
+                            <option value="harris" ${c.formula === "harris" ? "selected" : ""}>Harris-Benedict (revisada)</option>
+                            <option value="katch" ${c.formula === "katch" ? "selected" : ""}>Katch-McArdle (usa Masa Magra / % Grasa)</option>
+                            <option value="cunningham" ${c.formula === "cunningham" ? "selected" : ""}>Cunningham (deportistas / Masa Magra)</option>
+                            <option value="fao" ${c.formula === "fao" ? "selected" : ""}>FAO / OMS (por rango etario)</option>
+                        </select>
+                    </div>
+                    <div class="field"><label>Factor de Actividad Física (GET)</label>
+                        <select id="ncActividad" onchange="nutriRecalcFormulasLive()">
+                            <option value="1.2" ${Number(c.actividad) === 1.2 ? "selected" : ""}>1.20 — Sedentario (oficina / sin ejercicio)</option>
+                            <option value="1.375" ${Number(c.actividad) === 1.375 ? "selected" : ""}>1.375 — Ligero (entrena 1–3 días/sem)</option>
+                            <option value="1.55" ${Number(c.actividad) === 1.55 ? "selected" : ""}>1.55 — Moderado (entrena 3–5 días/sem)</option>
+                            <option value="1.725" ${Number(c.actividad) === 1.725 ? "selected" : ""}>1.725 — Intenso (6–7 días/sem)</option>
+                            <option value="1.9" ${Number(c.actividad) === 1.9 ? "selected" : ""}>1.90 — Muy intenso (doble turno / atleta)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+                    <div class="nutri-goal-pills">
+                        <span style="font-size:0.73rem; font-weight:800; color:var(--ink-600); margin-right:3px;">Objetivo:</span>
+                        ${[
+                            { v: -500, lbl: "-500 kcal" },
+                            { v: -300, lbl: "-300 kcal" },
+                            { v: 0, lbl: "Mantener" },
+                            { v: 250, lbl: "+250 kcal" },
+                            { v: 400, lbl: "+400 kcal" }
+                        ].map(g => `<button type="button" class="nutri-goal-pill ${Number(c.ajusteKcal) === g.v ? "active" : ""}" data-ajuste="${g.v}" onclick="setAjusteKcalNutri(${g.v})">${g.lbl}</button>`).join("")}
+                        <input type="number" id="ncAjuste" value="${Number(c.ajusteKcal) || 0}" step="50" style="width:82px; min-height:30px; font-size:0.76rem; text-align:center; font-weight:800;" title="Ajuste manual en kcal" oninput="nutriRecalcFormulasLive()">
+                    </div>
+
+                    <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.76rem; font-weight:700; cursor:pointer;">
+                        <input type="checkbox" id="ncUsarAjustado" ${c.usarPesoAjustado ? "checked" : ""} style="width:16px; height:16px; min-height:auto;" onchange="nutriRecalcFormulasLive()">
+                        Usar Peso Ajustado (recomendado en IMC ≥ 25)
+                    </label>
+                </div>
+
+                <div id="ncAvisoFormula" style="display:none; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.4); border-radius:10px; padding:0.45rem 0.7rem; font-size:0.75rem; margin-bottom:0.55rem;"></div>
+
+                <div class="nutri-idx-grid" id="ncIndicesBox"></div>
+            </div>
+
+            <div class="clin-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+                    <strong style="font-size:0.88rem;">🥗 Distribución de Macronutrientes</strong>
+                    <div class="nutri-goal-pills">
+                        <button type="button" id="ncBtnModoGkg" class="nutri-goal-pill ${c.modoMacros !== "pct" ? "active" : ""}" onclick="setModoMacrosNutri('gkg')">Por g / kg de peso</button>
+                        <button type="button" id="ncBtnModoPct" class="nutri-goal-pill ${c.modoMacros === "pct" ? "active" : ""}" onclick="setModoMacrosNutri('pct')">Por Porcentaje (%)</button>
+                    </div>
+                </div>
+                <input type="hidden" id="ncModoMacros" value="${c.modoMacros === "pct" ? "pct" : "gkg"}">
+
+                <div class="grid-3" style="margin-bottom:0.5rem;">
+                    <div class="field">
+                        <label id="ncLblProt">${c.modoMacros === "pct" ? "Proteínas (%)" : "Proteínas (g/kg)"}</label>
+                        <input type="number" step="0.1" min="0" id="ncProtVal" value="${c.protVal ?? 1.6}" oninput="nutriRecalcFormulasLive()">
+                    </div>
+                    <div class="field">
+                        <label id="ncLblGras">${c.modoMacros === "pct" ? "Grasas (%)" : "Grasas (g/kg)"}</label>
+                        <input type="number" step="0.1" min="0" id="ncGrasVal" value="${c.grasVal ?? 0.8}" oninput="nutriRecalcFormulasLive()">
+                    </div>
+                    <div class="field">
+                        <label>Carbohidratos (automático)</label>
+                        <input type="text" id="ncCarbAutoLbl" disabled style="font-weight:800; opacity:0.88;" value="Resto de calorías">
+                    </div>
+                </div>
+
+                <div class="nutri-macro-bar" id="ncMacroBar"></div>
+                <div class="nutri-macro-cards" id="ncMacroCards"></div>
+
+                <div style="margin-top:0.75rem;">
+                    <button type="button" class="btn btn-ok btn-sm" style="width:100%;" onclick="pasarCalculoNutriAlPlan()">
+                        ⚡ Guardar Cálculo y Pasar Kcal, Macros y Agua al Plan Alimentario →
+                    </button>
+                </div>
+            </div>
+        `;
+
+        nutriRecalcFormulasLive();
+    }
+
+    function calcularMetabolismoActual() {
+        const sexo = document.getElementById("ncSexo")?.value || "F";
+        const edad = numNutri(document.getElementById("ncEdad")?.value) || 30;
+        const pesoReal = numNutri(document.getElementById("ncPeso")?.value);
+        const talla = numNutri(document.getElementById("ncTalla")?.value);
+        const grasaPct = numNutri(document.getElementById("ncGrasa")?.value);
+        const cint = numNutri(document.getElementById("ncCint")?.value);
+        const cad = numNutri(document.getElementById("ncCad")?.value);
+        const formula = document.getElementById("ncFormula")?.value || "mifflin";
+        const actividad = parseFloat(document.getElementById("ncActividad")?.value) || 1.375;
+        const ajusteKcal = parseFloat(document.getElementById("ncAjuste")?.value) || 0;
+        const usarPesoAjustado = Boolean(document.getElementById("ncUsarAjustado")?.checked);
+        const modoMacros = document.getElementById("ncModoMacros")?.value || "gkg";
+        const protVal = Math.max(0, numNutri(document.getElementById("ncProtVal")?.value) || 0);
+        const grasVal = Math.max(0, numNutri(document.getElementById("ncGrasVal")?.value) || 0);
+
+        if (!pesoReal || !talla || pesoReal <= 0 || talla <= 0) return null;
+
+        const tallaM = talla / 100;
+        const imc = Math.round((pesoReal / (tallaM * tallaM)) * 10) / 10;
+        const pesoIdeal = Math.round((22 * tallaM * tallaM) * 10) / 10;
+        const pesoAjustado = Math.round((pesoIdeal + 0.25 * (pesoReal - pesoIdeal)) * 10) / 10;
+        const pesoCalc = (usarPesoAjustado && imc >= 25) ? pesoAjustado : pesoReal;
+
+        const masaGrasaKg = grasaPct !== null ? Math.round((pesoReal * (grasaPct / 100)) * 10) / 10 : null;
+        const masaMagraKg = masaGrasaKg !== null ? Math.round((pesoReal - masaGrasaKg) * 10) / 10 : null;
+
+        let tmb = 0;
+        let aviso = "";
+        const calcMifflin = (pKg) => sexo === "M"
+            ? (10 * pKg) + (6.25 * talla) - (5 * edad) + 5
+            : (10 * pKg) + (6.25 * talla) - (5 * edad) - 161;
+
+        if (formula === "harris") {
+            tmb = sexo === "M"
+                ? 88.362 + (13.397 * pesoCalc) + (4.799 * talla) - (5.677 * edad)
+                : 447.593 + (9.247 * pesoCalc) + (3.098 * talla) - (4.330 * edad);
+        } else if (formula === "katch") {
+            if (masaMagraKg && masaMagraKg > 10) {
+                tmb = 370 + (21.6 * masaMagraKg);
+            } else {
+                tmb = calcMifflin(pesoCalc);
+                aviso = "ℹ️ Para usar Katch-McArdle cargá el % de Grasa del paciente. Mientras tanto se estima con Mifflin-St Jeor.";
+            }
+        } else if (formula === "cunningham") {
+            if (masaMagraKg && masaMagraKg > 10) {
+                tmb = 500 + (22 * masaMagraKg);
+            } else {
+                tmb = calcMifflin(pesoCalc);
+                aviso = "ℹ️ Para usar Cunningham cargá el % de Grasa del paciente. Mientras tanto se estima con Mifflin-St Jeor.";
+            }
+        } else if (formula === "fao") {
+            if (sexo === "M") {
+                if (edad < 18) tmb = 17.5 * pesoCalc + 651;
+                else if (edad < 30) tmb = 15.3 * pesoCalc + 679;
+                else if (edad < 60) tmb = 11.6 * pesoCalc + 879;
+                else tmb = 13.5 * pesoCalc + 487;
+            } else {
+                if (edad < 18) tmb = 12.2 * pesoCalc + 746;
+                else if (edad < 30) tmb = 14.7 * pesoCalc + 496;
+                else if (edad < 60) tmb = 8.7 * pesoCalc + 829;
+                else tmb = 10.5 * pesoCalc + 596;
+            }
+        } else {
+            tmb = calcMifflin(pesoCalc);
+        }
+
+        tmb = Math.round(tmb);
+        const get = Math.round(tmb * actividad);
+        const kcalObj = Math.max(900, Math.round(get + ajusteKcal));
+        const aguaL = Math.round(((pesoReal * 35) / 1000) * 10) / 10;
+
+        let protG = 0, grasG = 0, carbG = 0;
+        if (modoMacros === "pct") {
+            protG = Math.round((kcalObj * (protVal / 100)) / 4);
+            grasG = Math.round((kcalObj * (grasVal / 100)) / 9);
+            const carbPctRest = Math.max(0, 100 - protVal - grasVal);
+            carbG = Math.round((kcalObj * (carbPctRest / 100)) / 4);
+            if (protVal + grasVal > 100) aviso = "⚠️ La suma de % de Proteínas y Grasas supera el 100%.";
+        } else {
+            protG = Math.round(protVal * pesoCalc);
+            grasG = Math.round(grasVal * pesoCalc);
+            const kcalRest = kcalObj - (protG * 4) - (grasG * 9);
+            if (kcalRest < 0) aviso = "⚠️ Los gramos de Proteínas y Grasas superan las calorías objetivo.";
+            carbG = Math.max(0, Math.round(kcalRest / 4));
+        }
+
+        const protKcal = protG * 4;
+        const grasKcal = grasG * 9;
+        const carbKcal = carbG * 4;
+        const totKcalM = Math.max(1, protKcal + grasKcal + carbKcal);
+        const protPct = Math.round((protKcal / totKcalM) * 100);
+        const grasPct = Math.round((grasKcal / totKcalM) * 100);
+        const carbPct = Math.max(0, 100 - protPct - grasPct);
+
+        const ict = cint && talla ? Math.round((cint / talla) * 100) / 100 : null;
+        const icc = cint && cad ? Math.round((cint / cad) * 100) / 100 : null;
+
+        return {
+            sexo, edad, pesoReal, talla, pesoIdeal, pesoAjustado, pesoCalc, usarPesoAjustado,
+            imc, grasaPct, masaGrasaKg, masaMagraKg, ict, icc,
+            formula, actividad, ajusteKcal, tmb, get, kcalObj, aguaL,
+            modoMacros, protVal, grasVal,
+            protG, grasG, carbG, protKcal, grasKcal, carbKcal,
+            protPct, grasPct, carbPct,
+            protGkg: Math.round((protG / pesoCalc) * 10) / 10,
+            grasGkg: Math.round((grasG / pesoCalc) * 10) / 10,
+            carbGkg: Math.round((carbG / pesoCalc) * 10) / 10,
+            aviso
+        };
+    }
+
+    window.setAjusteKcalNutri = function (val) {
+        const inp = document.getElementById("ncAjuste");
+        if (inp) inp.value = val;
+        document.querySelectorAll(".nutri-goal-pill[data-ajuste]").forEach(b => {
+            b.classList.toggle("active", Number(b.dataset.ajuste) === Number(val));
+        });
+        nutriRecalcFormulasLive();
+    };
+
+    window.setModoMacrosNutri = function (modo) {
+        const inpModo = document.getElementById("ncModoMacros");
+        const inpP = document.getElementById("ncProtVal");
+        const inpG = document.getElementById("ncGrasVal");
+        if (!inpModo) return;
+        inpModo.value = modo;
+        document.getElementById("ncBtnModoGkg")?.classList.toggle("active", modo === "gkg");
+        document.getElementById("ncBtnModoPct")?.classList.toggle("active", modo === "pct");
+        const lP = document.getElementById("ncLblProt");
+        const lG = document.getElementById("ncLblGras");
+        if (modo === "pct") {
+            if (lP) lP.textContent = "Proteínas (%)";
+            if (lG) lG.textContent = "Grasas (%)";
+            if (inpP) inpP.value = 25;
+            if (inpG) inpG.value = 25;
+        } else {
+            if (lP) lP.textContent = "Proteínas (g/kg)";
+            if (lG) lG.textContent = "Grasas (g/kg)";
+            if (inpP) inpP.value = 1.6;
+            if (inpG) inpG.value = 0.8;
+        }
+        nutriRecalcFormulasLive();
+    };
+
+    window.nutriRecalcFormulasLive = function () {
+        const res = calcularMetabolismoActual();
+        const avisoEl = document.getElementById("ncAvisoFormula");
+        const idxBox = document.getElementById("ncIndicesBox");
+        const mBar = document.getElementById("ncMacroBar");
+        const mCards = document.getElementById("ncMacroCards");
+
+        if (!res) {
+            ["ncOutTMB", "ncOutGET", "ncOutObj", "ncOutAgua"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = "-";
+            });
+            if (idxBox) idxBox.innerHTML = `<div class="nutri-idx-item">Ingresá <b>Peso</b> y <b>Talla</b> para calcular TMB, GET y Macros automáticamente.</div>`;
+            if (mCards) mCards.innerHTML = "";
+            if (mBar) mBar.innerHTML = "";
+            return;
+        }
+
+        const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+        setT("ncOutTMB", `${res.tmb.toLocaleString("es-AR")} kcal`);
+        setT("ncOutTMBSub", res.usarPesoAjustado && res.imc >= 25 ? `Con peso ajustado (${fmtDecAR(res.pesoCalc)} kg)` : `Peso base: ${fmtDecAR(res.pesoCalc)} kg`);
+        setT("ncOutGET", `${res.get.toLocaleString("es-AR")} kcal`);
+        setT("ncOutGETSub", `Factor × ${res.actividad}`);
+        setT("ncOutObj", `${res.kcalObj.toLocaleString("es-AR")} kcal`);
+        setT("ncOutObjSub", res.ajusteKcal === 0 ? "Mantenimiento" : (res.ajusteKcal < 0 ? `Déficit ${res.ajusteKcal} kcal` : `Superávit +${res.ajusteKcal} kcal`));
+        setT("ncOutAgua", `${fmtDecAR(res.aguaL)} L/día`);
+        setT("ncOutMagra", res.masaMagraKg ? `Magra: ${fmtDecAR(res.masaMagraKg)} kg • Grasa: ${fmtDecAR(res.masaGrasaKg)} kg` : "35 ml/kg peso");
+
+        if (avisoEl) {
+            avisoEl.style.display = res.aviso ? "block" : "none";
+            avisoEl.textContent = res.aviso || "";
+        }
+
+        const ci = clasificarIMC(res.imc);
+        const ictBadge = res.ict === null ? "Cargar cintura"
+            : (res.ict < 0.5 ? `<span style="color:#059669; font-weight:800;">${fmtDecAR(res.ict, 2)} (Saludable)</span>`
+            : (res.ict < 0.6 ? `<span style="color:#d97706; font-weight:800;">${fmtDecAR(res.ict, 2)} (Riesgo mod.)</span>`
+            : `<span style="color:#dc2626; font-weight:800;">${fmtDecAR(res.ict, 2)} (Riesgo alto)</span>`));
+        const iccLim = res.sexo === "M" ? 0.90 : 0.85;
+        const iccBadge = res.icc === null ? "Cargar cint./cad."
+            : (res.icc <= iccLim ? `<span style="color:#059669; font-weight:800;">${fmtDecAR(res.icc, 2)} (Normal)</span>`
+            : `<span style="color:#dc2626; font-weight:800;">${fmtDecAR(res.icc, 2)} (Elevado)</span>`);
+
+        if (idxBox) {
+            idxBox.innerHTML = `
+                <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">IMC</small><b style="color:${ci.col};">${fmtDecAR(res.imc)} (${ci.txt})</b></div>
+                <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">Peso Ideal / Ajustado</small><b>${fmtDecAR(res.pesoIdeal)} kg / ${fmtDecAR(res.pesoAjustado)} kg</b></div>
+                <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">ICT (Cintura / Talla)</small>${ictBadge}</div>
+                <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">ICC (Cintura / Cadera)</small>${iccBadge}</div>
+            `;
+        }
+
+        const carbLbl = document.getElementById("ncCarbAutoLbl");
+        if (carbLbl) carbLbl.value = `${res.carbG} g (${fmtDecAR(res.carbGkg)} g/kg • ${res.carbPct}%)`;
+
+        if (mBar) {
+            mBar.innerHTML = `
+                <div style="width:${res.protPct}%; background:#0284c7;" title="Proteínas ${res.protPct}%"></div>
+                <div style="width:${res.carbPct}%; background:#16a34a;" title="Carbohidratos ${res.carbPct}%"></div>
+                <div style="width:${res.grasPct}%; background:#f59e0b;" title="Grasas ${res.grasPct}%"></div>
+            `;
+        }
+
+        if (mCards) {
+            mCards.innerHTML = `
+                <div class="nutri-macro-box" style="border-top:3.5px solid #0284c7;">
+                    <small style="display:block; font-size:0.68rem; font-weight:800; color:#0284c7;">PROTEÍNAS (${res.protPct}%)</small>
+                    <strong style="font-size:1.18rem; display:block;">${res.protG} g</strong>
+                    <small style="color:var(--ink-500);">${fmtDecAR(res.protGkg)} g/kg • ${res.protKcal} kcal</small>
+                </div>
+                <div class="nutri-macro-box" style="border-top:3.5px solid #16a34a;">
+                    <small style="display:block; font-size:0.68rem; font-weight:800; color:#16a34a;">CARBOHIDRATOS (${res.carbPct}%)</small>
+                    <strong style="font-size:1.18rem; display:block;">${res.carbG} g</strong>
+                    <small style="color:var(--ink-500);">${fmtDecAR(res.carbGkg)} g/kg • ${res.carbKcal} kcal</small>
+                </div>
+                <div class="nutri-macro-box" style="border-top:3.5px solid #f59e0b;">
+                    <small style="display:block; font-size:0.68rem; font-weight:800; color:#d97706;">GRASAS (${res.grasPct}%)</small>
+                    <strong style="font-size:1.18rem; display:block;">${res.grasG} g</strong>
+                    <small style="color:var(--ink-500);">${fmtDecAR(res.grasGkg)} g/kg • ${res.grasKcal} kcal</small>
+                </div>
+            `;
+        }
+    };
+
+    window.pasarCalculoNutriAlPlan = function () {
+        const res = calcularMetabolismoActual();
+        if (!res) {
+            if (typeof mostrarToast === "function") mostrarToast("⚠️ Ingresá Peso y Talla primero.");
+            return;
+        }
+        const { db, p } = obtenerPacienteActivo();
+        if (!p) return;
+
+        p.sexoBiologico = res.sexo;
+        p.calculoNutri = {
+            formula: res.formula,
+            actividad: res.actividad,
+            usarPesoAjustado: res.usarPesoAjustado,
+            ajusteKcal: res.ajusteKcal,
+            modoMacros: res.modoMacros,
+            protVal: res.protVal,
+            grasVal: res.grasVal,
+            tmb: res.tmb,
+            get: res.get,
+            kcalObj: res.kcalObj,
+            ultimoResumen: `TMB ${res.tmb} kcal • GET ${res.get} kcal • Meta ${res.kcalObj} kcal (P: ${res.protG}g | C: ${res.carbG}g | G: ${res.grasG}g)`
+        };
+
+        p.planNutri.kcal = `${res.kcalObj} kcal`;
+        p.planNutri.prot = `${res.protG} g (${fmtDecAR(res.protGkg)} g/kg)`;
+        p.planNutri.carb = `${res.carbG} g (${fmtDecAR(res.carbGkg)} g/kg)`;
+        p.planNutri.grasas = `${res.grasG} g (${fmtDecAR(res.grasGkg)} g/kg)`;
+        p.planNutri.agua = `${fmtDecAR(res.aguaL)} L`;
+        if (res.ajusteKcal <= -200) p.planNutri.objetivo = "Descenso de Peso";
+        else if (res.ajusteKcal >= 200) p.planNutri.objetivo = "Hipertrofia / Masa Muscular";
+        else p.planNutri.objetivo = "Recomposición Corporal";
+
+        guardarDatosConsultorioCDM(db);
+        if (typeof mostrarToast === "function") mostrarToast(`⚡ Meta de ${res.kcalObj} kcal y macros cargados en el Plan Alimentario.`);
+        stClin.tab = "plan_nutri";
+        renderSuiteClinicaModal(db, p);
+    };
+
+    // =====================================================================
+    // 6C. ANTROPOMETRÍA ISAK (6 PLIEGUES) Y SOMATOCARTA HEATH-CARTER (SVG)
+    // =====================================================================
+    function calcularIsakYSomatotipo({ peso, talla, sexo, tri, sub, sup, abd, mus, pan, brazo, pantPer, hum, fem }) {
+        const pliegues6 = [tri, sub, sup, abd, mus, pan].filter(v => v !== null && v > 0);
+        const sum6 = pliegues6.length === 6 ? Math.round((tri + sub + sup + abd + mus + pan) * 10) / 10 : null;
+        const pliegues4 = [tri, sub, sup, abd].filter(v => v !== null && v > 0);
+        const faulkner = pliegues4.length === 4 ? Math.round(((tri + sub + sup + abd) * 0.153 + 5.783) * 10) / 10 : null;
+        const yuhasz = sum6 !== null
+            ? Math.round(((sexo === "M" ? (sum6 * 0.1051 + 2.585) : (sum6 * 0.1548 + 3.580))) * 10) / 10
+            : null;
+
+        let endo = null, meso = null, ecto = null, x = null, y = null, categoria = "";
+        if (talla && talla > 0 && tri > 0 && sub > 0 && sup > 0) {
+            const xEndo = (tri + sub + sup) * (170.18 / talla);
+            const rawEndo = -0.7182 + (0.1451 * xEndo) - (0.00068 * xEndo * xEndo) + (0.0000014 * xEndo * xEndo * xEndo);
+            endo = Math.max(0.5, Math.round(rawEndo * 10) / 10);
+        }
+        if (talla && talla > 0 && hum > 0 && fem > 0 && brazo > 0 && pantPer > 0 && tri !== null && pan !== null) {
+            const brazoCorr = brazo - (tri / 10);
+            const pantCorr = pantPer - (pan / 10);
+            const rawMeso = (0.858 * hum) + (0.601 * fem) + (0.188 * brazoCorr) + (0.161 * pantCorr) - (0.131 * talla) + 4.5;
+            meso = Math.max(0.5, Math.round(rawMeso * 10) / 10);
+        }
+        if (peso && peso > 0 && talla && talla > 0) {
+            const hwr = talla / Math.cbrt(peso);
+            let rawEcto = 0.1;
+            if (hwr >= 40.75) rawEcto = (0.732 * hwr) - 28.58;
+            else if (hwr > 38.25) rawEcto = (0.463 * hwr) - 17.63;
+            ecto = Math.max(0.1, Math.round(rawEcto * 10) / 10);
+        }
+
+        if (endo !== null && meso !== null && ecto !== null) {
+            x = Math.round((ecto - endo) * 100) / 100;
+            y = Math.round(((2 * meso) - (endo + ecto)) * 100) / 100;
+            if (meso >= endo + 0.5 && meso >= ecto + 0.5) categoria = endo > ecto + 0.5 ? "Endo-Mesomorfo" : (ecto > endo + 0.5 ? "Ecto-Mesomorfo" : "Mesomorfo Balanceado");
+            else if (endo >= meso + 0.5 && endo >= ecto + 0.5) categoria = meso > ecto + 0.5 ? "Meso-Endomorfo" : (ecto > meso + 0.5 ? "Ecto-Endomorfo" : "Endomorfo Balanceado");
+            else if (ecto >= meso + 0.5 && ecto >= endo + 0.5) categoria = meso > endo + 0.5 ? "Meso-Ectomorfo" : (endo > meso + 0.5 ? "Endo-Ectomorfo" : "Ectomorfo Balanceado");
+            else categoria = "Somatotipo Central";
+        }
+
+        return { sum6, faulkner, yuhasz, endo, meso, ecto, x, y, categoria };
+    }
+
+    function construirSomatocartaSVG(puntosHist, puntoActual) {
+        const mapPt = (xVal, yVal) => {
+            const cx = Math.max(-8.5, Math.min(8.5, xVal));
+            const cy = Math.max(-9.5, Math.min(16.5, yVal));
+            return { px: 160 + cx * 16, py: 168 - cy * 8.5 };
+        };
+        const vM = mapPt(0, 12);
+        const vEn = mapPt(-6, -6);
+        const vEc = mapPt(6, -6);
+        const orig = mapPt(0, 0);
+
+        const histCoords = (puntosHist || []).filter(pt => pt.x !== null && pt.y !== null).slice(-6).map(pt => ({ ...mapPt(pt.x, pt.y), lbl: pt.lbl }));
+        const actCoord = (puntoActual && puntoActual.x !== null && puntoActual.y !== null) ? mapPt(puntoActual.x, puntoActual.y) : null;
+
+        return `
+            <svg viewBox="0 0 320 265" style="width:100%; max-width:340px; height:auto; display:block;">
+                <rect x="0" y="0" width="320" height="265" rx="12" fill="#f8fafc"/>
+                <!-- Ejes de referencia -->
+                <line x1="160" y1="22" x2="160" y2="246" stroke="#cbd5e1" stroke-dasharray="3 3" stroke-width="1"/>
+                <line x1="22" y1="${orig.py}" x2="298" y2="${orig.py}" stroke="#cbd5e1" stroke-dasharray="3 3" stroke-width="1"/>
+                <!-- Triángulo curvo de Somatocarta -->
+                <path d="M ${vM.px} ${vM.py} Q 72 110 ${vEn.px} ${vEn.py} Q 160 252 ${vEc.px} ${vEc.py} Q 248 110 ${vM.px} ${vM.py} Z"
+                    fill="rgba(22, 163, 74, 0.08)" stroke="#16a34a" stroke-width="2"/>
+                <line x1="${vM.px}" y1="${vM.py}" x2="${orig.px}" y2="${orig.py}" stroke="#94a3b8" stroke-dasharray="2 3" stroke-width="1"/>
+                <line x1="${vEn.px}" y1="${vEn.py}" x2="${orig.px}" y2="${orig.py}" stroke="#94a3b8" stroke-dasharray="2 3" stroke-width="1"/>
+                <line x1="${vEc.px}" y1="${vEc.py}" x2="${orig.px}" y2="${orig.py}" stroke="#94a3b8" stroke-dasharray="2 3" stroke-width="1"/>
+
+                <text x="160" y="18" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">MESOMORFIA (Músculo)</text>
+                <text x="54" y="255" text-anchor="middle" font-size="9" font-weight="800" fill="#d97706">ENDOMORFIA (Grasa)</text>
+                <text x="266" y="255" text-anchor="middle" font-size="9" font-weight="800" fill="#7c3aed">ECTOMORFIA (Linealidad)</text>
+
+                ${histCoords.length > 1 ? `<polyline fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 2" points="${histCoords.map(c => `${c.px.toFixed(1)},${c.py.toFixed(1)}`).join(" ")}"/>` : ""}
+                ${histCoords.map((c, idx) => `<circle cx="${c.px.toFixed(1)}" cy="${c.py.toFixed(1)}" r="4" fill="#94a3b8" opacity="${0.45 + idx * 0.08}"/>`).join("")}
+                ${actCoord ? `
+                    <circle cx="${actCoord.px.toFixed(1)}" cy="${actCoord.py.toFixed(1)}" r="9" fill="rgba(22, 163, 74, 0.25)"/>
+                    <circle cx="${actCoord.px.toFixed(1)}" cy="${actCoord.py.toFixed(1)}" r="5.2" fill="#16a34a" stroke="#ffffff" stroke-width="2"/>
+                ` : `<text x="160" y="150" text-anchor="middle" font-size="9" fill="#64748b">Cargá pliegues, perímetros y diámetros</text>`}
+            </svg>
+        `;
+    }
+
+    function renderTabIsakSomatocartaNutri(cont, db, p) {
+        const ascAnt = [...p.antropometria].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+        const ultAnt = ascAnt[ascAnt.length - 1] || {};
+        const ascIsak = [...p.isak].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+        const descIsak = [...ascIsak].reverse();
+        const ultI = descIsak[0] || {};
+
+        cont.innerHTML = `
+            <div class="clin-grid-2">
+                <form class="clin-box" onsubmit="guardarEvaluacionIsakNutri(event)">
+                    <strong style="display:block; font-size:0.9rem; margin-bottom:0.55rem;">📐 Evaluación ISAK — Pliegues, Perímetros y Diámetros</strong>
+                    <div class="grid-3" style="margin-bottom:0.55rem;">
+                        <div class="field"><label>Fecha *</label><input type="date" id="isFec" value="${hoyISO()}" required></div>
+                        <div class="field"><label>Peso (kg) *</label><input type="number" step="0.1" id="isPeso" value="${ultAnt.peso || ultI.peso || ""}" required oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Talla (cm) *</label><input type="number" step="0.5" id="isTalla" value="${ultAnt.talla || ultI.talla || ""}" required oninput="recalcIsakLive()"></div>
+                    </div>
+
+                    <small style="display:block; font-size:0.7rem; font-weight:800; color:#d97706; margin-bottom:4px;">PLIEGUES CUTÁNEOS (mm)</small>
+                    <div class="grid-3" style="margin-bottom:0.6rem;">
+                        <div class="field"><label>Tríceps</label><input type="number" step="0.5" id="isTri" value="${escHtml(ultI.tri ?? "")}" placeholder="mm" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Subescapular</label><input type="number" step="0.5" id="isSub" value="${escHtml(ultI.sub ?? "")}" placeholder="mm" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Supraespinal</label><input type="number" step="0.5" id="isSup" value="${escHtml(ultI.sup ?? "")}" placeholder="mm" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Abdominal</label><input type="number" step="0.5" id="isAbd" value="${escHtml(ultI.abd ?? "")}" placeholder="mm" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Muslo anterior</label><input type="number" step="0.5" id="isMus" value="${escHtml(ultI.mus ?? "")}" placeholder="mm" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Pantorrilla</label><input type="number" step="0.5" id="isPan" value="${escHtml(ultI.pan ?? "")}" placeholder="mm" oninput="recalcIsakLive()"></div>
+                    </div>
+
+                    <small style="display:block; font-size:0.7rem; font-weight:800; color:#0284c7; margin-bottom:4px;">PERÍMETROS Y DIÁMETROS ÓSEOS (cm — para Somatocarta)</small>
+                    <div class="grid-2" style="margin-bottom:0.65rem;">
+                        <div class="field"><label>Brazo flexionado (cm)</label><input type="number" step="0.1" id="isBrazo" value="${escHtml(ultI.brazo ?? "")}" placeholder="Ej: 33.5" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Pantorrilla máx. (cm)</label><input type="number" step="0.1" id="isPantPer" value="${escHtml(ultI.pantPer ?? "")}" placeholder="Ej: 37.0" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Diámetro Húmero (cm)</label><input type="number" step="0.1" id="isHum" value="${escHtml(ultI.hum ?? "")}" placeholder="Ej: 6.8" oninput="recalcIsakLive()"></div>
+                        <div class="field"><label>Diámetro Fémur (cm)</label><input type="number" step="0.1" id="isFem" value="${escHtml(ultI.fem ?? "")}" placeholder="Ej: 9.6" oninput="recalcIsakLive()"></div>
+                    </div>
+
+                    <button type="submit" class="btn btn-ok btn-sm" style="width:100%;">💾 Guardar Evaluación ISAK</button>
+                </form>
+
+                <div>
+                    <div class="nutri-soma-box" style="margin-bottom:0.75rem;">
+                        <div style="width:100%; display:flex; justify-content:space-between; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+                            <strong style="font-size:0.86rem;">🔺 Somatocarta (Heath-Carter)</strong>
+                            <span id="isSomaBadge" class="badge badge-ok" style="font-size:0.7rem;">En vivo</span>
+                        </div>
+                        <div id="isSomaSvgWrap" style="width:100%; display:flex; justify-content:center;"></div>
+                        <div id="isResultadosLive" style="width:100%; display:grid; grid-template-columns:repeat(3, 1fr); gap:0.4rem; font-size:0.75rem;"></div>
+                        <button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="pasarGrasaIsakAAntropometria()">
+                            ⚡ Usar este % Grasa en Antropometría
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-wrap" style="max-height:210px; overflow-y:auto;">
+                <table class="app-table" style="font-size:0.78rem;">
+                    <thead><tr><th>Fecha</th><th>Σ 6 Pliegues</th><th>% Grasa (Yuhasz / Faulk.)</th><th>Somatotipo (En-Me-Ec)</th><th>Clasificación</th><th></th></tr></thead>
+                    <tbody>
+                        ${descIsak.length === 0 ? `<tr><td colspan="6"><div class="empty-box" style="padding:0.85rem;">Sin evaluaciones ISAK registradas.</div></td></tr>` :
+                        descIsak.map(it => `
+                            <tr>
+                                <td><b>${escHtml(it.fecha)}</b></td>
+                                <td><b>${it.sum6 ? `${fmtDecAR(it.sum6)} mm` : "-"}</b></td>
+                                <td>${it.yuhasz ? `${fmtDecAR(it.yuhasz)}%` : "-"} / ${it.faulkner ? `${fmtDecAR(it.faulkner)}%` : "-"}</td>
+                                <td><b>${it.endo !== null ? `${fmtDecAR(it.endo)} - ${fmtDecAR(it.meso)} - ${fmtDecAR(it.ecto)}` : "-"}</b></td>
+                                <td>${escHtml(it.categoria || "-")}</td>
+                                <td><button type="button" class="btn btn-danger btn-sm" style="min-height:24px; padding:0 6px;" onclick="eliminarEvaluacionIsak(${it.id})">✕</button></td>
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        recalcIsakLive();
+    }
+
+    function leerInputsIsak(p) {
+        return {
+            peso: numNutri(document.getElementById("isPeso")?.value),
+            talla: numNutri(document.getElementById("isTalla")?.value),
+            sexo: p?.sexoBiologico || "F",
+            tri: numNutri(document.getElementById("isTri")?.value),
+            sub: numNutri(document.getElementById("isSub")?.value),
+            sup: numNutri(document.getElementById("isSup")?.value),
+            abd: numNutri(document.getElementById("isAbd")?.value),
+            mus: numNutri(document.getElementById("isMus")?.value),
+            pan: numNutri(document.getElementById("isPan")?.value),
+            brazo: numNutri(document.getElementById("isBrazo")?.value),
+            pantPer: numNutri(document.getElementById("isPantPer")?.value),
+            hum: numNutri(document.getElementById("isHum")?.value),
+            fem: numNutri(document.getElementById("isFem")?.value)
+        };
+    }
+
+    window.recalcIsakLive = function () {
+        const { p } = obtenerPacienteActivo();
+        if (!p) return;
+        const datos = leerInputsIsak(p);
+        const calc = calcularIsakYSomatotipo(datos);
+
+        const wrap = document.getElementById("isSomaSvgWrap");
+        const badge = document.getElementById("isSomaBadge");
+        const resBox = document.getElementById("isResultadosLive");
+
+        const histPts = (p.isak || []).map(it => ({ x: it.x, y: it.y, lbl: it.fecha }));
+        if (wrap) wrap.innerHTML = construirSomatocartaSVG(histPts, calc);
+        if (badge) {
+            badge.textContent = calc.categoria || "Completar medidas";
+        }
+        if (resBox) {
+            resBox.innerHTML = `
+                <div class="nutri-idx-item" style="text-align:center;"><small style="display:block; color:var(--ink-500); font-weight:700;">Σ 6 Pliegues</small><b>${calc.sum6 ? `${fmtDecAR(calc.sum6)} mm` : "-"}</b></div>
+                <div class="nutri-idx-item" style="text-align:center;"><small style="display:block; color:var(--ink-500); font-weight:700;">% Grasa Yuhasz</small><b style="color:#16a34a;">${calc.yuhasz ? `${fmtDecAR(calc.yuhasz)}%` : (calc.faulkner ? `${fmtDecAR(calc.faulkner)}% (F)` : "-")}</b></div>
+                <div class="nutri-idx-item" style="text-align:center;"><small style="display:block; color:var(--ink-500); font-weight:700;">En / Me / Ec</small><b>${calc.endo !== null ? `${fmtDecAR(calc.endo)}-${fmtDecAR(calc.meso)}-${fmtDecAR(calc.ecto)}` : "-"}</b></div>
+            `;
+        }
+    };
+
+    window.guardarEvaluacionIsakNutri = function (e) {
+        e.preventDefault();
+        const { db, p } = obtenerPacienteActivo();
+        if (!p) return;
+        const datos = leerInputsIsak(p);
+        const calc = calcularIsakYSomatotipo(datos);
+        p.isak.push({
+            id: Date.now(),
+            fecha: document.getElementById("isFec").value || hoyISO(),
+            ...datos,
+            ...calc
+        });
+        guardarDatosConsultorioCDM(db);
+        if (typeof mostrarToast === "function") mostrarToast("📐 Evaluación ISAK y Somatocarta guardadas.");
+        renderSuiteClinicaModal(db, p);
+    };
+
+    window.eliminarEvaluacionIsak = function (idI) {
+        if (!confirm("🗑️ ¿Eliminar esta evaluación ISAK?")) return;
+        const { db, p } = obtenerPacienteActivo();
+        if (!p) return;
+        p.isak = p.isak.filter(x => Number(x.id) !== Number(idI));
+        guardarDatosConsultorioCDM(db);
+        renderSuiteClinicaModal(db, p);
+    };
+
+    window.pasarGrasaIsakAAntropometria = function () {
+        const { db, p } = obtenerPacienteActivo();
+        if (!p) return;
+        const datos = leerInputsIsak(p);
+        const calc = calcularIsakYSomatotipo(datos);
+        const grasaElegida = calc.yuhasz ?? calc.faulkner;
+        if (!grasaElegida) {
+            if (typeof mostrarToast === "function") mostrarToast("⚠️ Cargá al menos los 4 pliegues principales (Tríceps, Subescapular, Supraespinal y Abdominal).");
+            return;
+        }
+        stClin.tab = "principal";
+        renderSuiteClinicaModal(db, p);
+        setTimeout(() => {
+            const gEl = document.getElementById("nuGrasa");
+            const pEl = document.getElementById("nuPeso");
+            const tEl = document.getElementById("nuTalla");
+            if (gEl) gEl.value = grasaElegida;
+            if (pEl && datos.peso) pEl.value = datos.peso;
+            if (tEl && datos.talla) tEl.value = datos.talla;
+            nutriRecalcDiffsLive();
+            if (typeof mostrarToast === "function") mostrarToast(`⚡ % Grasa (${fmtDecAR(grasaElegida)}%) pasado al formulario de control.`);
+        }, 40);
+    };
+
+    // =====================================================================
+    // 6D. PLAN ALIMENTARIO + PLANTILLAS REUTILIZABLES + EQUIVALENCIAS + HÁBITOS
+    // =====================================================================
     function renderTabPlanNutri(cont, db, p) {
         const pl = p.planNutri;
+        const customTpls = obtenerPlantillasNutriCustom();
+        const todasTpls = [...customTpls, ...PLANTILLAS_NUTRI_BASE];
+
         cont.innerHTML = `
+            <div class="nutri-tpl-bar">
+                <strong style="font-size:0.77rem; color:#15803d;">📚 Plantillas rápidas:</strong>
+                <select id="npSelPlantilla" style="flex:1; min-width:200px; min-height:34px; font-size:0.78rem;">
+                    <option value="">-- Elegí una plantilla para cargar --</option>
+                    ${customTpls.length ? `<optgroup label="⭐ Mis Plantillas Guardadas">${customTpls.map(t => `<option value="${escHtml(t.id)}">${escHtml(t.nombre)}</option>`).join("")}</optgroup>` : ""}
+                    <optgroup label="📋 Plantillas Base">${PLANTILLAS_NUTRI_BASE.map(t => `<option value="${escHtml(t.id)}">${escHtml(t.nombre)}</option>`).join("")}</optgroup>
+                </select>
+                <button type="button" class="btn btn-ok btn-sm" onclick="aplicarPlantillaPlanNutri()">📥 Cargar</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="guardarComoPlantillaPlanNutri()">⭐ Guardar plantilla</button>
+                ${customTpls.length ? `<button type="button" class="btn btn-danger btn-sm" onclick="eliminarPlantillaPlanNutri()" title="Borrar la plantilla seleccionada">🗑️</button>` : ""}
+            </div>
+
             <form class="clin-box" onsubmit="guardarPlanNutriPro(event)">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
                     <strong style="font-size:0.9rem;">🥗 Plan Alimentario y Distribución de Comidas</strong>
-                    <div style="display:flex; gap:0.35rem;">
+                    <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-ghost btn-sm" onclick="cambiarTabSuiteClinica('calc_nutri')">🧮 Calcular Macros</button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="imprimirPlanNutriA4()">🖨️ PDF Plan A4</button>
                         <button type="button" class="btn btn-whatsapp btn-sm" onclick="enviarPlanNutriWA()">📲 Enviar por WA</button>
                     </div>
@@ -973,10 +2164,80 @@
                     <div class="field"><label>🌙 Cena</label><textarea id="npCen" rows="2" placeholder="Opciones de cena...">${escHtml(pl.cena)}</textarea></div>
                     <div class="field"><label>💊 Suplementación / Colación PM</label><textarea id="npSup" rows="2" placeholder="Ej: Creatina 5g, Omega 3, Vit D...">${escHtml(pl.suplementacion)}</textarea></div>
                 </div>
+                <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.78rem; font-weight:700; margin-bottom:0.65rem; cursor:pointer;">
+                    <input type="checkbox" id="npIncEq" ${pl.incluirEquivalencias !== false ? "checked" : ""} style="width:16px; height:16px; min-height:auto;">
+                    📋 Incluir Guía de Equivalencias / Reemplazos al exportar PDF y WhatsApp
+                </label>
                 <button type="submit" class="btn btn-ok btn-sm" style="width:100%;">💾 Guardar Plan Alimentario</button>
             </form>
         `;
+
+        window.__nutriTplsCache = todasTpls;
     }
+
+    window.aplicarPlantillaPlanNutri = function () {
+        const idSel = document.getElementById("npSelPlantilla")?.value;
+        if (!idSel) {
+            if (typeof mostrarToast === "function") mostrarToast("⚠️ Elegí primero una plantilla de la lista.");
+            return;
+        }
+        const tpl = (window.__nutriTplsCache || []).find(t => String(t.id) === String(idSel));
+        if (!tpl) return;
+        const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+        setV("npObj", tpl.objetivo);
+        if (!document.getElementById("npKcal")?.value) setV("npKcal", tpl.kcal);
+        if (!document.getElementById("npProt")?.value) setV("npProt", tpl.prot);
+        if (!document.getElementById("npCarb")?.value) setV("npCarb", tpl.carb);
+        if (!document.getElementById("npGras")?.value) setV("npGras", tpl.grasas);
+        if (!document.getElementById("npAgua")?.value) setV("npAgua", tpl.agua);
+        setV("npDes", tpl.desayuno);
+        setV("npCol1", tpl.colacionAM);
+        setV("npAlm", tpl.almuerzo);
+        setV("npMer", tpl.merienda);
+        setV("npCen", tpl.cena);
+        setV("npSup", tpl.suplementacion);
+        if (typeof mostrarToast === "function") mostrarToast(`📥 Plantilla "${tpl.nombre}" cargada. Tocá Guardar Plan para confirmar.`);
+    };
+
+    window.guardarComoPlantillaPlanNutri = function () {
+        const nombre = prompt("⭐ Nombre para guardar esta plantilla reutilizable (ej: Descenso 1500 Sin TACC):");
+        if (!nombre || !nombre.trim()) return;
+        const lista = obtenerPlantillasNutriCustom();
+        lista.unshift({
+            id: `tpl_${Date.now()}`,
+            nombre: nombre.trim(),
+            objetivo: document.getElementById("npObj")?.value || "Educación Alimentaria",
+            kcal: document.getElementById("npKcal")?.value.trim() || "",
+            prot: document.getElementById("npProt")?.value.trim() || "",
+            carb: document.getElementById("npCarb")?.value.trim() || "",
+            grasas: document.getElementById("npGras")?.value.trim() || "",
+            agua: document.getElementById("npAgua")?.value.trim() || "",
+            desayuno: document.getElementById("npDes")?.value.trim() || "",
+            colacionAM: document.getElementById("npCol1")?.value.trim() || "",
+            almuerzo: document.getElementById("npAlm")?.value.trim() || "",
+            merienda: document.getElementById("npMer")?.value.trim() || "",
+            cena: document.getElementById("npCen")?.value.trim() || "",
+            suplementacion: document.getElementById("npSup")?.value.trim() || ""
+        });
+        guardarPlantillasNutriCustom(lista);
+        if (typeof mostrarToast === "function") mostrarToast(`⭐ Plantilla "${nombre.trim()}" guardada para usar en cualquier paciente.`);
+        const { db, p } = obtenerPacienteActivo();
+        if (p) renderSuiteClinicaModal(db, p);
+    };
+
+    window.eliminarPlantillaPlanNutri = function () {
+        const idSel = document.getElementById("npSelPlantilla")?.value;
+        if (!idSel || !String(idSel).startsWith("tpl_")) {
+            if (typeof mostrarToast === "function") mostrarToast("ℹ️ Seleccioná una plantilla propia (⭐) para borrarla.");
+            return;
+        }
+        if (!confirm("🗑️ ¿Eliminar esta plantilla guardada?")) return;
+        const filtrada = obtenerPlantillasNutriCustom().filter(t => String(t.id) !== String(idSel));
+        guardarPlantillasNutriCustom(filtrada);
+        if (typeof mostrarToast === "function") mostrarToast("🗑️ Plantilla eliminada.");
+        const { db, p } = obtenerPacienteActivo();
+        if (p) renderSuiteClinicaModal(db, p);
+    };
 
     window.guardarPlanNutriPro = function (e) {
         e.preventDefault();
@@ -994,7 +2255,8 @@
             almuerzo: document.getElementById("npAlm").value.trim(),
             merienda: document.getElementById("npMer").value.trim(),
             cena: document.getElementById("npCen").value.trim(),
-            suplementacion: document.getElementById("npSup").value.trim()
+            suplementacion: document.getElementById("npSup").value.trim(),
+            incluirEquivalencias: Boolean(document.getElementById("npIncEq")?.checked)
         };
         guardarDatosConsultorioCDM(db);
         if (typeof mostrarToast === "function") mostrarToast("🥗 Plan alimentario guardado.");
@@ -1006,6 +2268,15 @@
         const pl = p.planNutri;
         const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Consultorio" };
         const fila = (tit, val) => val ? `<tr><td style="width:24%; font-weight:800; background:#f8fafc;">${tit}</td><td style="white-space:pre-line;">${escHtml(val)}</td></tr>` : "";
+        const eqHTML = pl.incluirEquivalencias !== false ? `
+            <h4 style="margin:1.1rem 0 0.45rem; color:#15803d;">📋 Guía Rápida de Equivalencias / Reemplazos</h4>
+            <table>
+                <tbody>
+                    ${GUIA_EQUIVALENCIAS_NUTRI.map(eq => `<tr><td style="width:28%; font-weight:700; background:#f0fdf4;">${eq.grupo}</td><td>${eq.opciones}</td></tr>`).join("")}
+                </tbody>
+            </table>
+        ` : "";
+
         imprimirA4(`
             <div style="border-bottom:2.5px solid #16a34a; padding-bottom:0.7rem; margin-bottom:0.9rem; display:flex; justify-content:space-between;">
                 <div>
@@ -1029,6 +2300,7 @@
                     ${fila("💊 Suplementación", pl.suplementacion)}
                 </tbody>
             </table>
+            ${eqHTML}
         `);
     };
 
@@ -1040,13 +2312,15 @@
         const bloques = [
             `🥗 *PLAN ALIMENTARIO — ${p.nombre} ${p.apellido}*`,
             `🎯 Objetivo: ${pl.objetivo}${pl.kcal ? ` (${pl.kcal})` : ""}`,
+            (pl.prot || pl.carb || pl.grasas) ? `📊 Macros: P ${pl.prot || "-"} | C ${pl.carb || "-"} | G ${pl.grasas || "-"}` : "",
             pl.desayuno ? `\n☕ *Desayuno:* ${pl.desayuno}` : "",
             pl.colacionAM ? `🍎 *Colación AM:* ${pl.colacionAM}` : "",
             pl.almuerzo ? `🍽️ *Almuerzo:* ${pl.almuerzo}` : "",
             pl.merienda ? `🍵 *Merienda:* ${pl.merienda}` : "",
             pl.cena ? `🌙 *Cena:* ${pl.cena}` : "",
             pl.suplementacion ? `💊 *Suplementación:* ${pl.suplementacion}` : "",
-            pl.agua ? `\n💧 *Hidratación:* ${pl.agua}` : ""
+            pl.agua ? `\n💧 *Hidratación:* ${pl.agua}` : "",
+            pl.incluirEquivalencias !== false ? `\n📋 *Reemplazos rápidos:*\n${GUIA_EQUIVALENCIAS_NUTRI.map(e => `• ${e.grupo}: ${e.opciones}`).join("\n")}` : ""
         ].filter(Boolean).join("\n");
         window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(bloques)}` : `https://wa.me/?text=${encodeURIComponent(bloques)}`, "_blank");
     };
@@ -1767,7 +3041,7 @@
         `);
     };
 
-    // =====================================================================
+ // =====================================================================
     // 10. DOCUMENTOS (INFORMES / RP/ / LABORATORIOS) + ESTUDIOS SUBIDOS POR PACIENTE
     // =====================================================================
     function renderTabDocumentosYEstudios(cont, db, p, perfil) {
@@ -1789,7 +3063,7 @@
                     </small>
                 </div>
                 <div style="display:flex; gap:0.4rem;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${escHtml(p.codigoAcceso)}'); mostrarToast('📋 Código copiado: ${escHtml(p.codigoAcceso)}');">📋 Copiar</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="navigator.clipboard.writeText('${escHtml(p.codigoAcceso)}'); if(typeof mostrarToast==='function') mostrarToast('📋 Código copiado: ${escHtml(p.codigoAcceso)}');">📋 Copiar</button>
                     <button type="button" class="btn btn-whatsapp btn-sm" onclick="enviarCodigoPacienteWA()">📲 Enviar por WA</button>
                 </div>
             </div>
@@ -1984,25 +3258,44 @@
                 </tbody></table>
             `;
         } else if (perfil.tipo === "nutricion") {
-            const h = p.habitosNutri, pl = p.planNutri;
+            const h = p.habitosNutri, pl = p.planNutri, calc = p.calculoNutri || {};
+            const antroDesc = [...p.antropometria].sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+            const isakDesc = [...(p.isak || [])].sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+
             cuerpoEspecifico = `
                 <h4 style="margin:0 0 6px;">1. Antecedentes y Hábitos Alimentarios</h4>
                 <table style="margin-bottom:0.9rem;"><tbody>
                     <tr><td style="width:28%; font-weight:700;">Patologías / Alergias</td><td>${escHtml(h.patologias || "-")} | Alergias: ${escHtml(h.alergias || "-")}</td></tr>
                     <tr><td style="font-weight:700;">Actividad Física / Hidratación</td><td>${escHtml(h.actividadFisica || "-")} | Agua: ${escHtml(h.hidratacion || "-")}</td></tr>
                 </tbody></table>
-                <h4 style="margin:0 0 6px;">2. Controles Antropométricos (${p.antropometria.length})</h4>
-                <table style="margin-bottom:0.9rem;"><thead><tr><th>Fecha</th><th>Peso / Talla</th><th>IMC</th><th>% Grasa / Músc.</th><th>Cintura / Cadera</th><th>Nota</th></tr></thead>
-                <tbody>${p.antropometria.length === 0 ? `<tr><td colspan="6">Sin controles registrados.</td></tr>` :
-                    [...p.antropometria].reverse().map(a => `<tr><td><b>${escHtml(a.fecha)}</b></td><td>${a.peso} kg / ${a.talla} cm</td><td><b>${a.imc}</b></td><td>${a.grasa || "-"}% / ${a.musculo || "-"}%</td><td>${a.cintura || "-"} / ${a.cadera || "-"} cm</td><td>${escHtml(a.nota || "-")}</td></tr>`).join("")}
+
+                <h4 style="margin:0 0 6px;">2. Controles Antropométricos (${antroDesc.length})</h4>
+                <table style="margin-bottom:0.9rem;"><thead><tr><th>Fecha</th><th>Peso / Talla</th><th>IMC</th><th>Grasa / Visc.</th><th>Músculo</th><th>Cintura / Cadera</th><th>Nota</th></tr></thead>
+                <tbody>${antroDesc.length === 0 ? `<tr><td colspan="7">Sin controles registrados.</td></tr>` :
+                    antroDesc.map(a => `<tr><td><b>${escHtml(a.fecha)}</b></td><td>${fmtDecAR(a.peso)} kg / ${a.talla} cm</td><td><b>${fmtDecAR(a.imc)}</b></td><td>${numNutri(a.grasa) !== null ? `${fmtDecAR(a.grasa)}%` : "-"} / ${numNutri(a.grasaVisc) !== null ? fmtDecAR(a.grasaVisc) : "-"}</td><td>${numNutri(a.musculo) !== null ? `${fmtDecAR(a.musculo)}%` : "-"}</td><td>${a.cintura || "-"} / ${a.cadera || "-"} cm</td><td>${escHtml(a.nota || "-")}</td></tr>`).join("")}
                 </tbody></table>
-                <h4 style="margin:0 0 6px;">3. Plan Alimentario Vigente (${escHtml(pl.objetivo)})</h4>
+
+                ${calc.ultimoResumen ? `
+                    <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:0.55rem 0.75rem; font-size:0.8rem; margin-bottom:0.9rem;">
+                        <b>🧮 Cálculo Metabólico (TMB / GET / Macros):</b> ${escHtml(calc.ultimoResumen)}
+                    </div>
+                ` : ""}
+
+                ${isakDesc.length ? `
+                    <h4 style="margin:0 0 6px;">3. Evaluaciones ISAK y Somatotipo (${isakDesc.length})</h4>
+                    <table style="margin-bottom:0.9rem;"><thead><tr><th>Fecha</th><th>Σ 6 Pliegues</th><th>% Grasa (Yuhasz / Faulk.)</th><th>Somatotipo (En-Me-Ec)</th><th>Clasificación</th></tr></thead>
+                    <tbody>${isakDesc.map(it => `<tr><td><b>${escHtml(it.fecha)}</b></td><td>${it.sum6 ? `${fmtDecAR(it.sum6)} mm` : "-"}</td><td>${it.yuhasz ? `${fmtDecAR(it.yuhasz)}%` : "-"} / ${it.faulkner ? `${fmtDecAR(it.faulkner)}%` : "-"}</td><td><b>${it.endo !== null ? `${fmtDecAR(it.endo)} - ${fmtDecAR(it.meso)} - ${fmtDecAR(it.ecto)}` : "-"}</b></td><td>${escHtml(it.categoria || "-")}</td></tr>`).join("")}</tbody></table>
+                ` : ""}
+
+                <h4 style="margin:0 0 6px;">${isakDesc.length ? "4." : "3."} Plan Alimentario Vigente (${escHtml(pl.objetivo)})</h4>
                 <table><tbody>
                     <tr><td style="width:24%; font-weight:700;">Metas</td><td>Kcal: ${escHtml(pl.kcal || "-")} • P: ${escHtml(pl.prot || "-")} • C: ${escHtml(pl.carb || "-")} • G: ${escHtml(pl.grasas || "-")} • Agua: ${escHtml(pl.agua || "-")}</td></tr>
                     ${pl.desayuno ? `<tr><td style="font-weight:700;">Desayuno</td><td>${escHtml(pl.desayuno)}</td></tr>` : ""}
+                    ${pl.colacionAM ? `<tr><td style="font-weight:700;">Colación AM</td><td>${escHtml(pl.colacionAM)}</td></tr>` : ""}
                     ${pl.almuerzo ? `<tr><td style="font-weight:700;">Almuerzo</td><td>${escHtml(pl.almuerzo)}</td></tr>` : ""}
                     ${pl.merienda ? `<tr><td style="font-weight:700;">Merienda</td><td>${escHtml(pl.merienda)}</td></tr>` : ""}
                     ${pl.cena ? `<tr><td style="font-weight:700;">Cena</td><td>${escHtml(pl.cena)}</td></tr>` : ""}
+                    ${pl.suplementacion ? `<tr><td style="font-weight:700;">Suplementación</td><td>${escHtml(pl.suplementacion)}</td></tr>` : ""}
                 </tbody></table>
             `;
         } else {
