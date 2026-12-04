@@ -3355,4 +3355,1240 @@
             </div>
         `);
     };
+    // =========================================================================
+// 12. SUITE NUTRICIÓN PLUS + ADJUNTOS DIRECTOS EN ESTUDIOS
+//     - Subida directa de PDF / Fotos en Estudios y Laboratorios (todas las áreas)
+//     - Personalización de campos visibles en Antropometría (⚙️ Campos)
+//     - Cuestionarios Personalizados + Recordatorio 24 hs + Constructor propio + PDF A4
+//     - Modo Pediátrico (Percentiles OMS 2–19 años + Curva SVG) y Embarazo (Curva IOM)
+// =========================================================================
+(function () {
+    if (window.__cdmClinicaNutriPlus12) return;
+    window.__cdmClinicaNutriPlus12 = true;
+
+    const extState = {
+        pacId: null,
+        tabCustom: null, // "cuest_nutri" | "ninos_emb_nutri" | null
+        subModoNE: "auto", // "auto" | "ninos" | "embarazo"
+        panelCamposAbierto: false,
+        verCreadorCuest: false,
+        cuestSelId: "base_r24"
+    };
+
+    const CAMPOS_ANTRO_OPCIONALES = [
+        { key: "grasa", inputId: "nuGrasa", label: "Grasa (%)" },
+        { key: "visc", inputId: "nuVisc", label: "Grasa Visceral" },
+        { key: "musc", inputId: "nuMusc", label: "Músculo (%)" },
+        { key: "cint", inputId: "nuCint", label: "Cintura (cm)" },
+        { key: "cad", inputId: "nuCad", label: "Cadera (cm)" }
+    ];
+
+    const CUESTIONARIOS_BASE = [
+        {
+            id: "base_r24",
+            nombre: "🍽️ Recordatorio de 24 Horas",
+            preguntas: [
+                "☕ Desayuno (hora, alimentos y cantidades aproximadas)",
+                "🍎 Media mañana / Colación AM",
+                "🍽️ Almuerzo (plato principal, guarnición, aceite/aderezos, bebida)",
+                "🍵 Merienda",
+                "🌙 Cena",
+                "🍪 Picoteos, dulces, alcohol o bebidas azucaradas del día",
+                "💧 Agua total consumida y nivel de hambre/saciedad general"
+            ]
+        },
+        {
+            id: "base_dep",
+            nombre: "🏃 Anamnesis Nutrición Deportiva",
+            preguntas: [
+                "Deporte, puesto/disciplina y objetivo competitivo de la temporada",
+                "Días, horarios y duración real de entrenamientos semanales",
+                "¿Qué come y bebe antes, durante y después de entrenar?",
+                "Suplementación actual (creatina, proteína, cafeína, geles, sales)",
+                "Antecedentes de fatiga, calambres, lesiones o malestar GI en competencia",
+                "Horas y calidad de sueño promedio"
+            ]
+        },
+        {
+            id: "base_dig",
+            nombre: "🌿 Síntomas Digestivos y Clínicos",
+            preguntas: [
+                "Distensión abdominal, gases o pesadez (frecuencia y momento del día)",
+                "Tránsito intestinal (frecuencia semanal / consistencia)",
+                "Acidez, reflujo o malestar post-comidas",
+                "Alimentos que identifica que le caen mal (lácteos, harinas, legumbres, etc.)",
+                "Nivel de estrés diario y relación emocional con la comida",
+                "Medicación, anticonceptivos o suplementos actuales"
+            ]
+        }
+    ];
+
+    // Tablas resumidas OMS (2 a 19 años) para IMC/Edad [L, M, S] y Talla/Edad [M_cm, SD_cm]
+    const OMS_IMC_M = {
+        2: [-0.35, 15.7, 0.081], 3: [-0.35, 15.6, 0.082], 4: [-0.35, 15.3, 0.084],
+        5: [-0.74, 15.3, 0.084], 6: [-0.95, 15.3, 0.087], 7: [-1.15, 15.5, 0.091],
+        8: [-1.30, 15.7, 0.096], 9: [-1.40, 16.0, 0.102], 10: [-1.45, 16.4, 0.107],
+        11: [-1.45, 16.9, 0.112], 12: [-1.40, 17.5, 0.116], 13: [-1.30, 18.2, 0.119],
+        14: [-1.20, 19.0, 0.120], 15: [-1.10, 19.8, 0.121], 16: [-1.00, 20.5, 0.122],
+        17: [-0.95, 21.1, 0.122], 18: [-0.90, 21.7, 0.123], 19: [-0.85, 22.2, 0.124]
+    };
+    const OMS_IMC_F = {
+        2: [-0.38, 15.4, 0.084], 3: [-0.38, 15.4, 0.086], 4: [-0.38, 15.3, 0.089],
+        5: [-0.89, 15.2, 0.093], 6: [-1.05, 15.3, 0.098], 7: [-1.15, 15.4, 0.103],
+        8: [-1.20, 15.7, 0.109], 9: [-1.20, 16.1, 0.114], 10: [-1.15, 16.6, 0.119],
+        11: [-1.10, 17.2, 0.123], 12: [-1.05, 18.0, 0.126], 13: [-1.00, 18.8, 0.127],
+        14: [-0.95, 19.6, 0.127], 15: [-0.90, 20.2, 0.126], 16: [-0.85, 20.7, 0.125],
+        17: [-0.85, 21.0, 0.124], 18: [-0.85, 21.3, 0.124], 19: [-0.85, 21.4, 0.124]
+    };
+    const OMS_TALLA_M = {
+        2: [87.8, 3.3], 3: [96.1, 3.7], 4: [103.3, 4.1], 5: [110.0, 4.5], 6: [116.0, 4.8],
+        7: [121.7, 5.2], 8: [127.3, 5.6], 9: [132.6, 6.0], 10: [137.8, 6.3], 11: [143.1, 6.7],
+        12: [149.1, 7.2], 13: [156.0, 7.6], 14: [163.2, 7.7], 15: [169.0, 7.6], 16: [172.9, 7.4],
+        17: [175.2, 7.3], 18: [176.1, 7.2], 19: [176.5, 7.2]
+    };
+    const OMS_TALLA_F = {
+        2: [86.4, 3.3], 3: [95.1, 3.7], 4: [102.7, 4.2], 5: [109.4, 4.6], 6: [115.1, 4.9],
+        7: [120.8, 5.3], 8: [126.6, 5.7], 9: [132.5, 6.1], 10: [138.6, 6.4], 11: [145.0, 6.7],
+        12: [151.2, 6.8], 13: [156.4, 6.7], 14: [159.8, 6.5], 15: [161.7, 6.4], 16: [162.5, 6.4],
+        17: [162.9, 6.4], 18: [163.1, 6.4], 19: [163.2, 6.4]
+    };
+
+    // --- HELPERS INTERNOS ---
+    function esc12(s) {
+        return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function num12(v) {
+        if (v === null || v === undefined || v === "") return null;
+        const n = parseFloat(String(v).replace(",", "."));
+        return isNaN(n) ? null : n;
+    }
+    function fmt12(n, dec = 1) {
+        if (n === null || n === undefined || isNaN(n)) return "-";
+        return Number(n).toFixed(dec).replace(".", ",");
+    }
+    function hoy12() {
+        return typeof obtenerHoyISO === "function" ? obtenerHoyISO() : new Date().toISOString().split("T")[0];
+    }
+    function toast12(msg) {
+        if (typeof mostrarToast === "function") mostrarToast(msg);
+    }
+    function norm12(s) {
+        return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    }
+    function esNutricionPac12(p) {
+        return Boolean(p && norm12(p.especialidad).includes("nutri"));
+    }
+
+    function obtenerDBYPac12() {
+        if (typeof obtenerDatosConsultorioCDM !== "function" || !extState.pacId) return { db: null, p: null };
+        const db = obtenerDatosConsultorioCDM();
+        const p = (db.pacientes || []).find(x => Number(x.id) === Number(extState.pacId)) || null;
+        if (db && (!db.configNutricion || typeof db.configNutricion !== "object")) {
+            db.configNutricion = { camposOcultos: {}, cuestionariosCustom: [] };
+        }
+        if (p) {
+            if (!Array.isArray(p.cuestionariosNutri)) p.cuestionariosNutri = [];
+            if (!Array.isArray(p.pediatriaNutri)) p.pediatriaNutri = [];
+            if (!p.embarazoNutri || typeof p.embarazoNutri !== "object") {
+                p.embarazoNutri = { pesoPre: "", talla: "", tipo: "unico", controles: [] };
+            }
+            if (!Array.isArray(p.embarazoNutri.controles)) p.embarazoNutri.controles = [];
+        }
+        return { db, p };
+    }
+
+    function imprimirA4Ext12(html) {
+        if (typeof window.imprimirHojaA4Consultorio === "function") {
+            window.imprimirHojaA4Consultorio(html);
+        } else {
+            const w = window.open("", "_blank");
+            if (w) {
+                w.document.write(`<html><head><title>Informe A4</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;}</style></head><body>${html}</body></html>`);
+                w.document.close();
+                w.print();
+            }
+        }
+    }
+
+    function calcularEdadAniosExactos12(fn) {
+        if (!fn || !/^\d{4}-\d{2}-\d{2}$/.test(fn)) return null;
+        const [y, m, d] = fn.split("-").map(Number);
+        const nac = new Date(y, m - 1, d);
+        const diffDias = (Date.now() - nac.getTime()) / 86400000;
+        if (isNaN(diffDias) || diffDias < 0) return null;
+        return Math.round((diffDias / 365.25) * 100) / 100;
+    }
+
+    function inyectarCSSNutriPlus12() {
+        if (document.getElementById("cdmCssNutriPlus12")) return;
+        const st = document.createElement("style");
+        st.id = "cdmCssNutriPlus12";
+        st.textContent = `
+            .np12-campos-bar {
+                display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;
+                background: var(--surface-solid, #ffffff);
+                border: 1.5px solid var(--line-strong, #cbd5e1);
+                border-radius: 12px; padding: 0.55rem 0.75rem; margin-bottom: 0.65rem;
+                font-size: 0.76rem;
+            }
+            .np12-campos-chk {
+                display: inline-flex; align-items: center; gap: 0.3rem;
+                background: var(--surface-subtle, #f8fafc); border: 1px solid var(--line, #e2e8f0);
+                padding: 0.25rem 0.6rem; border-radius: 999px; cursor: pointer; font-weight: 700;
+            }
+            .np12-campos-chk input { width: 14px; height: 14px; min-height: auto !important; accent-color: #16a34a; }
+            .np12-file-drop {
+                display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
+                background: rgba(2, 132, 199, 0.06); border: 1.5px dashed rgba(2, 132, 199, 0.42);
+                border-radius: 11px; padding: 0.48rem 0.65rem; margin-bottom: 0.5rem; font-size: 0.75rem;
+            }
+            .np12-mode-switch {
+                display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-bottom: 0.8rem;
+            }
+            .np12-mode-btn {
+                border: 1.5px solid var(--line-strong, #cbd5e1);
+                background: var(--surface-solid, #ffffff);
+                color: var(--ink-700, #334155);
+                border-radius: 13px; padding: 0.6rem 0.75rem;
+                font-size: 0.82rem; font-weight: 800; cursor: pointer;
+                transition: all 0.14s ease;
+            }
+            .np12-mode-btn.active { background: #16a34a; border-color: #16a34a; color: #ffffff; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28); }
+            .np12-mode-btn.active-emb { background: #db2777; border-color: #db2777; color: #ffffff; box-shadow: 0 4px 12px rgba(219, 39, 119, 0.28); }
+            .np12-q-item {
+                background: var(--surface-solid, #ffffff); border: 1px solid var(--line, #e2e8f0);
+                border-radius: 11px; padding: 0.55rem 0.7rem; margin-bottom: 0.5rem;
+            }
+            .np12-q-item label { display: block; font-size: 0.76rem; font-weight: 700; color: var(--ink-800, #1e293b); margin-bottom: 4px; text-transform: none; letter-spacing: 0; }
+            .np12-chart-card {
+                background: var(--surface-solid, #ffffff); border: 1.5px solid var(--line, #e2e8f0);
+                border-radius: 14px; padding: 0.7rem; margin-bottom: 0.8rem;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    // =====================================================================
+    // A. SUBIDA DIRECTA DE ARCHIVOS (PDF / FOTOS) EN ESTUDIOS Y LABORATORIOS
+    // =====================================================================
+    function comprimirImagenDataUrl12(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onerror = () => reject(new Error("Imagen inválida."));
+                img.onload = () => {
+                    const maxSide = 1280;
+                    let w = img.width, h = img.height;
+                    if (w > maxSide || h > maxSide) {
+                        if (w >= h) { h = Math.round((h * maxSide) / w); w = maxSide; }
+                        else { w = Math.round((w * maxSide) / h); h = maxSide; }
+                    }
+                    const cv = document.createElement("canvas");
+                    cv.width = w; cv.height = h;
+                    const ctx = cv.getContext("2d");
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(cv.toDataURL("image/jpeg", 0.82));
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function leerPdfDataUrl12(file) {
+        return new Promise((resolve, reject) => {
+            if (file.size > 2.2 * 1024 * 1024) {
+                reject(new Error("El PDF supera los 2 MB. Comprimilo o pegá un link de Drive para no ralentizar la ficha."));
+                return;
+            }
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error("No se pudo leer el PDF."));
+            reader.onload = (ev) => resolve(ev.target.result);
+            reader.readAsDataURL(file);
+        });
+    }
+
+    window.verArchivoEstudioNuevaPestana12 = function (idEst) {
+        const { p } = obtenerDBYPac12();
+        const es = (p?.estudios || []).find(x => Number(x.id) === Number(idEst));
+        if (!es || !es.archivoDataUrl) return;
+        try {
+            const [meta, b64] = es.archivoDataUrl.split(",");
+            const mime = (meta.match(/data:([^;]+);/) || [])[1] || "application/octet-stream";
+            const bin = atob(b64);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            const blobUrl = URL.createObjectURL(new Blob([arr], { type: mime }));
+            window.open(blobUrl, "_blank");
+        } catch {
+            window.open(es.archivoDataUrl, "_blank");
+        }
+    };
+
+    window.guardarEstudioPaciente = async function (e) {
+        e.preventDefault();
+        const { db, p } = obtenerDBYPac12();
+        if (!p) return;
+
+        const titulo = (document.getElementById("clEstTit")?.value || "").trim();
+        if (!titulo) return;
+        const fecha = document.getElementById("clEstFec")?.value || hoy12();
+        const url = (document.getElementById("clEstUrl")?.value || "").trim();
+        const nota = (document.getElementById("clEstNota")?.value || "").trim();
+        const file = document.getElementById("clEstArchivo12")?.files?.[0] || null;
+
+        let archivoDataUrl = "";
+        let archivoNombre = "";
+
+        if (file) {
+            try {
+                toast12("⏳ Procesando archivo...");
+                if (file.type.startsWith("image/")) {
+                    archivoDataUrl = await comprimirImagenDataUrl12(file);
+                } else {
+                    archivoDataUrl = await leerPdfDataUrl12(file);
+                }
+                archivoNombre = file.name;
+            } catch (err) {
+                alert("⚠️ " + err.message);
+                return;
+            }
+        }
+
+        if (!Array.isArray(p.estudios)) p.estudios = [];
+        p.estudios.unshift({
+            id: Date.now(),
+            titulo, fecha, url, nota,
+            archivoDataUrl, archivoNombre,
+            subidoPor: "profesional"
+        });
+        guardarDatosConsultorioCDM(db);
+        toast12(archivoDataUrl ? `📎 Estudio "${titulo}" guardado con archivo adjunto.` : "📄 Estudio archivado.");
+        window.cambiarTabSuiteClinica("documentos");
+    };
+
+    function inyectarUploaderEnDocumentos12(modal) {
+        const formEst = modal.querySelector('form[onsubmit*="guardarEstudioPaciente"]');
+        if (formEst && !formEst.querySelector("#clEstArchivo12")) {
+            const urlField = formEst.querySelector("#clEstUrl")?.closest(".field");
+            const box = document.createElement("div");
+            box.className = "np12-file-drop";
+            box.innerHTML = `
+                <div style="min-width:0; flex:1;">
+                    <strong style="display:block; color:var(--ink-900);">📎 Adjuntar PDF o Foto desde PC / Celular</strong>
+                    <small id="clEstArchivoLbl12" style="color:var(--ink-500);">Fotos se comprimen solas • PDF hasta 2 MB</small>
+                </div>
+                <label class="btn btn-primary btn-sm" style="cursor:pointer; margin:0; flex-shrink:0;">
+                    <i class="ri-upload-2-line"></i> Elegir archivo
+                    <input type="file" id="clEstArchivo12" accept="image/*,.pdf" style="display:none;"
+                        onchange="const f=this.files?.[0]; const l=document.getElementById('clEstArchivoLbl12'); if(l) l.textContent=f ? ('✅ ' + f.name + ' (' + Math.round(f.size/1024) + ' KB)') : 'Fotos se comprimen solas • PDF hasta 2 MB'; const t=document.getElementById('clEstTit'); if(f && t && !t.value) t.value=f.name.replace(/\\.[^.]+$/, '');">
+                </label>
+            `;
+            if (urlField) urlField.insertAdjacentElement("beforebegin", box);
+            else formEst.prepend(box);
+        }
+
+        // Agregar botón "👁️ Ver" junto a cada estudio con archivo adjunto
+        const { p } = obtenerDBYPac12();
+        if (!p || !Array.isArray(p.estudios)) return;
+        modal.querySelectorAll('button[onclick*="eliminarEstudioPaciente("]').forEach(btnDel => {
+            const wrap = btnDel.parentElement;
+            if (!wrap || wrap.querySelector(".btn-ver-est12")) return;
+            const mId = btnDel.getAttribute("onclick")?.match(/\((\d+)\)/);
+            if (!mId) return;
+            const es = p.estudios.find(x => Number(x.id) === Number(mId[1]));
+            if (!es || !es.archivoDataUrl) return;
+            const bVer = document.createElement("button");
+            bVer.type = "button";
+            bVer.className = "btn btn-ok btn-sm btn-ver-est12";
+            bVer.style.cssText = "min-height:24px; font-size:0.7rem;";
+            bVer.textContent = "👁️ Ver";
+            bVer.onclick = () => verArchivoEstudioNuevaPestana12(es.id);
+            wrap.prepend(bVer);
+        });
+    }
+
+    // =====================================================================
+    // B. PERSONALIZACIÓN DE CAMPOS VISIBLES EN ANTROPOMETRÍA (⚙️ CAMPOS)
+    // =====================================================================
+    function aplicarCamposVisiblesAntro12(modal) {
+        const form = modal.querySelector("#formAntroNutriPro");
+        if (!form) return;
+        const { db } = obtenerDBYPac12();
+        const ocultos = db?.configNutricion?.camposOcultos || {};
+
+        const acciones = form.querySelector("div > div:last-child");
+        if (acciones && !acciones.querySelector("#btnConfigCamposNutri12")) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.id = "btnConfigCamposNutri12";
+            btn.className = "btn btn-ghost btn-sm";
+            btn.textContent = "⚙️ Campos";
+            btn.title = "Elegir qué mediciones mostrar en esta tabla";
+            btn.onclick = () => {
+                extState.panelCamposAbierto = !extState.panelCamposAbierto;
+                aplicarCamposVisiblesAntro12(document.getElementById("modalSuiteClinicaProCDM"));
+            };
+            acciones.prepend(btn);
+        }
+
+        let panel = form.querySelector("#np12PanelCampos");
+        if (extState.panelCamposAbierto) {
+            if (!panel) {
+                panel = document.createElement("div");
+                panel.id = "np12PanelCampos";
+                panel.className = "np12-campos-bar";
+                const tableWrap = form.querySelector(".nutri-comp-table")?.parentElement;
+                if (tableWrap) tableWrap.insertAdjacentElement("beforebegin", panel);
+            }
+            panel.innerHTML = `
+                <strong style="color:var(--ink-800);">⚙️ Campos visibles:</strong>
+                ${CAMPOS_ANTRO_OPCIONALES.map(c => `
+                    <label class="np12-campos-chk">
+                        <input type="checkbox" ${!ocultos[c.key] ? "checked" : ""} onchange="toggleCampoAntroNutri12('${c.key}', this.checked)">
+                        <span>${c.label}</span>
+                    </label>
+                `).join("")}
+            `;
+        } else if (panel) {
+            panel.remove();
+        }
+
+        CAMPOS_ANTRO_OPCIONALES.forEach(c => {
+            const row = form.querySelector(`#${c.inputId}`)?.closest("tr");
+            if (row) row.style.display = ocultos[c.key] ? "none" : "";
+        });
+    }
+
+    window.toggleCampoAntroNutri12 = function (key, visible) {
+        const { db } = obtenerDBYPac12();
+        if (!db) return;
+        if (!db.configNutricion.camposOcultos) db.configNutricion.camposOcultos = {};
+        db.configNutricion.camposOcultos[key] = !visible;
+        guardarDatosConsultorioCDM(db);
+        aplicarCamposVisiblesAntro12(document.getElementById("modalSuiteClinicaProCDM"));
+    };
+
+    // =====================================================================
+    // C. PESTAÑA CUESTIONARIOS PERSONALIZADOS + RECORDATORIO 24HS
+    // =====================================================================
+    function obtenerPlantillasCuestionarios12(db) {
+        const custom = Array.isArray(db?.configNutricion?.cuestionariosCustom) ? db.configNutricion.cuestionariosCustom : [];
+        return [...custom, ...CUESTIONARIOS_BASE];
+    }
+
+    function renderTabCuestionariosExt12() {
+        const cont = document.getElementById("clinBodyContainer");
+        const { db, p } = obtenerDBYPac12();
+        if (!cont || !p) return;
+
+        const plantillas = obtenerPlantillasCuestionarios12(db);
+        const sel = plantillas.find(x => x.id === extState.cuestSelId) || plantillas[0];
+        extState.cuestSelId = sel.id;
+        const esCustom = String(sel.id).startsWith("cuest_");
+        const historial = [...p.cuestionariosNutri].sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")) || (Number(b.id) - Number(a.id)));
+
+        cont.innerHTML = `
+            <div class="clin-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.7rem;">
+                    <div>
+                        <strong style="font-size:0.92rem;">📝 Cuestionarios y Recordatorio de 24 hs</strong>
+                        <small style="display:block; color:var(--ink-500); font-size:0.74rem;">Usá las entrevistas listas o creá tus propios cuestionarios reutilizables para todos tus pacientes.</small>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="toggleCreadorCuestionario12()">
+                        ${extState.verCreadorCuest ? "✕ Cerrar Creador" : "➕ Crear Cuestionario Propio"}
+                    </button>
+                </div>
+
+                ${extState.verCreadorCuest ? `
+                    <form onsubmit="guardarPlantillaCuestionarioCustom12(event)" style="background:rgba(22,163,74,0.08); border:1.5px solid rgba(22,163,74,0.35); border-radius:14px; padding:0.75rem; margin-bottom:0.8rem;">
+                        <strong style="display:block; font-size:0.83rem; color:#15803d; margin-bottom:0.5rem;">✨ Nuevo Cuestionario Personalizado (queda guardado para todo el consultorio)</strong>
+                        <div class="field" style="margin-bottom:0.5rem;">
+                            <label>Nombre del Cuestionario *</label>
+                            <input type="text" id="npCuestNomNew" required placeholder="Ej: Primera Consulta Vegetariana / Control Posparto">
+                        </div>
+                        <div class="field" style="margin-bottom:0.6rem;">
+                            <label>Preguntas (escribí una pregunta por línea) *</label>
+                            <textarea id="npCuestPregsNew" rows="4" required placeholder="¿Cuántas comidas realizás por día?&#10;¿Consumís lácteos o huevos?&#10;¿Tomás suplemento de Vitamina B12?&#10;¿Cuál es tu mayor dificultad en la semana?"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-ok btn-sm" style="width:100%;">💾 Guardar Plantilla de Cuestionario</button>
+                    </form>
+                ` : ""}
+
+                <div style="display:flex; gap:0.45rem; align-items:flex-end; flex-wrap:wrap; margin-bottom:0.7rem;">
+                    <div class="field" style="flex:1; min-width:220px;">
+                        <label>Elegir Cuestionario para completar</label>
+                        <select onchange="cambiarCuestionarioSel12(this.value)">
+                            ${plantillas.map(pl => `<option value="${esc12(pl.id)}" ${pl.id === sel.id ? "selected" : ""}>${esc12(pl.nombre)} (${pl.preguntas.length} preg.)</option>`).join("")}
+                        </select>
+                    </div>
+                    <div class="field" style="width:150px;">
+                        <label>Fecha</label>
+                        <input type="date" id="npCuestFecha" value="${hoy12()}">
+                    </div>
+                    ${esCustom ? `<button type="button" class="btn btn-danger btn-sm" style="min-height:38px;" onclick="eliminarPlantillaCuestionarioCustom12('${esc12(sel.id)}')" title="Borrar esta plantilla">🗑️ Plantilla</button>` : ""}
+                </div>
+
+                <form onsubmit="guardarRespuestasCuestionarioPac12(event)">
+                    ${sel.preguntas.map((preg, idx) => `
+                        <div class="np12-q-item">
+                            <label>${idx + 1}. ${esc12(preg)}</label>
+                            <textarea class="np12-q-resp" data-preg="${esc12(preg)}" rows="2" placeholder="Anotá la respuesta del paciente..."></textarea>
+                        </div>
+                    `).join("")}
+                    <button type="submit" class="btn btn-ok btn-sm" style="width:100%;">💾 Guardar Cuestionario en la Ficha</button>
+                </form>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:0.55rem; max-height:280px; overflow-y:auto;">
+                ${historial.length === 0 ? `<div class="empty-box" style="padding:1rem; font-size:0.8rem;">Sin cuestionarios guardados para ${esc12(p.nombre)}.</div>` :
+                historial.map(h => `
+                    <div style="background:var(--surface-solid); border:1px solid var(--line); border-left:4px solid #16a34a; border-radius:12px; padding:0.7rem 0.85rem; font-size:0.79rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; flex-wrap:wrap; margin-bottom:5px;">
+                            <strong>${esc12(h.titulo)} <span class="badge badge-celeste" style="margin-left:4px;">📅 ${esc12(h.fecha)}</span></strong>
+                            <div style="display:flex; gap:0.3rem;">
+                                <button type="button" class="btn btn-secondary btn-sm" style="min-height:25px; font-size:0.71rem;" onclick="imprimirCuestionarioPacA4_12(${h.id})">🖨️ PDF A4</button>
+                                <button type="button" class="btn btn-danger btn-sm" style="min-height:25px; padding:0 7px; font-size:0.71rem;" onclick="eliminarCuestionarioPac12(${h.id})">✕</button>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:3px; color:var(--ink-700);">
+                            ${(h.respuestas || []).filter(r => r.r).map(r => `<div><b>• ${esc12(r.p)}:</b> ${esc12(r.r)}</div>`).join("")}
+                        </div>
+                    </div>
+                `).join("")}
+            </div>
+        `;
+    }
+
+    window.toggleCreadorCuestionario12 = function () {
+        extState.verCreadorCuest = !extState.verCreadorCuest;
+        renderTabCuestionariosExt12();
+    };
+
+    window.cambiarCuestionarioSel12 = function (id) {
+        extState.cuestSelId = id;
+        renderTabCuestionariosExt12();
+    };
+
+    window.guardarPlantillaCuestionarioCustom12 = function (e) {
+        e.preventDefault();
+        const { db } = obtenerDBYPac12();
+        if (!db) return;
+        const nom = (document.getElementById("npCuestNomNew")?.value || "").trim();
+        const pregs = (document.getElementById("npCuestPregsNew")?.value || "")
+            .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (!nom || !pregs.length) return;
+
+        const nueva = { id: `cuest_${Date.now()}`, nombre: `⭐ ${nom}`, preguntas: pregs };
+        if (!Array.isArray(db.configNutricion.cuestionariosCustom)) db.configNutricion.cuestionariosCustom = [];
+        db.configNutricion.cuestionariosCustom.unshift(nueva);
+        guardarDatosConsultorioCDM(db);
+        extState.cuestSelId = nueva.id;
+        extState.verCreadorCuest = false;
+        toast12(`⭐ Cuestionario "${nom}" creado para todo el consultorio.`);
+        renderTabCuestionariosExt12();
+    };
+
+    window.eliminarPlantillaCuestionarioCustom12 = function (idPl) {
+        if (!confirm("🗑️ ¿Eliminar esta plantilla de cuestionario?")) return;
+        const { db } = obtenerDBYPac12();
+        if (!db) return;
+        db.configNutricion.cuestionariosCustom = (db.configNutricion.cuestionariosCustom || []).filter(x => x.id !== idPl);
+        guardarDatosConsultorioCDM(db);
+        extState.cuestSelId = "base_r24";
+        toast12("🗑️ Plantilla eliminada.");
+        renderTabCuestionariosExt12();
+    };
+
+    window.guardarRespuestasCuestionarioPac12 = function (e) {
+        e.preventDefault();
+        const { db, p } = obtenerDBYPac12();
+        if (!p) return;
+        const plantillas = obtenerPlantillasCuestionarios12(db);
+        const sel = plantillas.find(x => x.id === extState.cuestSelId) || plantillas[0];
+        const respuestas = Array.from(document.querySelectorAll(".np12-q-resp")).map(el => ({
+            p: el.dataset.preg || "",
+            r: (el.value || "").trim()
+        }));
+        if (!respuestas.some(x => x.r)) {
+            toast12("⚠️ Completá al menos una respuesta antes de guardar.");
+            return;
+        }
+        p.cuestionariosNutri.unshift({
+            id: Date.now(),
+            fecha: document.getElementById("npCuestFecha")?.value || hoy12(),
+            titulo: sel.nombre,
+            respuestas
+        });
+        guardarDatosConsultorioCDM(db);
+        toast12("📝 Cuestionario guardado en la ficha del paciente.");
+        actualizarContadoresTabsExtra12();
+        renderTabCuestionariosExt12();
+    };
+
+    window.eliminarCuestionarioPac12 = function (idC) {
+        if (!confirm("🗑️ ¿Eliminar este cuestionario respondido?")) return;
+        const { db, p } = obtenerDBYPac12();
+        if (!p) return;
+        p.cuestionariosNutri = p.cuestionariosNutri.filter(x => Number(x.id) !== Number(idC));
+        guardarDatosConsultorioCDM(db);
+        actualizarContadoresTabsExtra12();
+        renderTabCuestionariosExt12();
+    };
+
+    window.imprimirCuestionarioPacA4_12 = function (idC) {
+        const { p } = obtenerDBYPac12();
+        const h = (p?.cuestionariosNutri || []).find(x => Number(x.id) === Number(idC));
+        if (!p || !h) return;
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Consultorio" };
+        imprimirA4Ext12(`
+            <div style="border-bottom:2.5px solid #16a34a; padding-bottom:0.7rem; margin-bottom:0.95rem; display:flex; justify-content:space-between;">
+                <div>
+                    <div style="font-size:0.7rem; font-weight:800; color:#16a34a;">ENTREVISTA / CUESTIONARIO NUTRICIONAL</div>
+                    <h2 style="margin:2px 0;">${esc12(h.titulo)}</h2>
+                    <small>${esc12(lic.nombreEntidad)} • Paciente: <b>${esc12(p.apellido)}, ${esc12(p.nombre)}</b></small>
+                </div>
+                <div style="text-align:right; font-size:0.8rem;"><b>Fecha:</b> ${esc12(h.fecha)}</div>
+            </div>
+            <table>
+                <tbody>
+                    ${(h.respuestas || []).map(r => `<tr><td style="width:36%; font-weight:700; background:#f8fafc;">${esc12(r.p)}</td><td style="white-space:pre-line;">${esc12(r.r || "-")}</td></tr>`).join("")}
+                </tbody>
+            </table>
+        `);
+    };
+
+    // =====================================================================
+    // D. PESTAÑA NIÑOS (PERCENTILES OMS 2–19 AÑOS) Y EMBARAZO (CURVA IOM)
+    // =====================================================================
+    function interpolarTabla12(tabla, edadAnios) {
+        const e = Math.max(2, Math.min(19, Number(edadAnios) || 5));
+        const lo = Math.floor(e), hi = Math.ceil(e);
+        const a = tabla[lo], b = tabla[hi];
+        if (!a) return b;
+        if (lo === hi || !b) return a;
+        const f = e - lo;
+        return a.map((v, i) => v + (b[i] - v) * f);
+    }
+
+    function zAPercentil12(z) {
+        const az = Math.abs(z);
+        const t = 1 / (1 + 0.2316419 * az);
+        const d = 0.39894228 * Math.exp(-az * az / 2);
+        const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+        const cdf = z >= 0 ? (1 - p) : p;
+        return Math.max(0.1, Math.min(99.9, Math.round(cdf * 1000) / 10));
+    }
+
+    function calcularOmsPediatria12({ sexo, edadAnios, peso, talla }) {
+        if (!edadAnios || !peso || !talla || peso <= 0 || talla <= 0) return null;
+        const eClamp = Math.max(2, Math.min(19, edadAnios));
+        const imc = Math.round((peso / Math.pow(talla / 100, 2)) * 10) / 10;
+
+        const [L, M, S] = interpolarTabla12(sexo === "M" ? OMS_IMC_M : OMS_IMC_F, eClamp);
+        const zImc = Math.round(((Math.abs(L) < 1e-6 ? Math.log(imc / M) / S : (Math.pow(imc / M, L) - 1) / (L * S))) * 100) / 100;
+        const pImc = zAPercentil12(zImc);
+
+        const [mTal, sdTal] = interpolarTabla12(sexo === "M" ? OMS_TALLA_M : OMS_TALLA_F, eClamp);
+        const zTalla = Math.round(((talla - mTal) / sdTal) * 100) / 100;
+        const pTalla = zAPercentil12(zTalla);
+
+        let diagImc = { txt: "Normopeso", col: "#10b981" };
+        if (zImc < -2) diagImc = { txt: "Bajo peso (Emaciación)", col: "#0284c7" };
+        else if (zImc > 2) diagImc = { txt: "Obesidad (> +2 DE)", col: "#ef4444" };
+        else if (zImc > 1) diagImc = { txt: "Sobrepeso (+1 a +2 DE)", col: "#f59e0b" };
+
+        let diagTalla = { txt: "Talla adecuada", col: "#10b981" };
+        if (zTalla < -2) diagTalla = { txt: "Baja talla (< -2 DE)", col: "#ef4444" };
+        else if (zTalla > 2) diagTalla = { txt: "Talla alta (> +2 DE)", col: "#0284c7" };
+
+        return { edadAnios: eClamp, imc, zImc, pImc, zTalla, pTalla, diagImc, diagTalla };
+    }
+
+    function construirCurvaOmsImcSVG12(sexo, controles) {
+        const tabla = sexo === "M" ? OMS_IMC_M : OMS_IMC_F;
+        const edades = [2, 4, 6, 8, 10, 12, 14, 16, 18, 19];
+        const imcParaZ = (e, z) => {
+            const [L, M, S] = tabla[e];
+            return M * Math.pow(1 + L * S * z, 1 / L);
+        };
+        const W = 540, H = 195, padL = 38, padR = 26, padT = 16, padB = 26;
+        const iW = W - padL - padR, iH = H - padT - padB;
+        const minY = 12, maxY = 30;
+        const mapX = (e) => padL + ((e - 2) / 17) * iW;
+        const mapY = (v) => padT + iH - ((Math.max(minY, Math.min(maxY, v)) - minY) / (maxY - minY)) * iH;
+
+        const curva = (z) => edades.map((e, idx) => `${idx === 0 ? "M" : "L"} ${mapX(e).toFixed(1)} ${mapY(imcParaZ(e, z)).toFixed(1)}`).join(" ");
+        const pts = (controles || [])
+            .filter(c => c.edadAnios >= 2 && c.edadAnios <= 19 && c.imc > 0)
+            .sort((a, b) => a.edadAnios - b.edadAnios);
+
+        return `
+            <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:195px; display:block;">
+                <rect x="0" y="0" width="${W}" height="${H}" rx="10" fill="#f8fafc"/>
+                ${[14, 18, 22, 26, 30].map(v => `
+                    <line x1="${padL}" y1="${mapY(v)}" x2="${W - padR}" y2="${mapY(v)}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                    <text x="6" y="${mapY(v) + 3}" font-size="8.5" fill="#94a3b8">${v}</text>
+                `).join("")}
+                ${edades.map(e => `<text x="${mapX(e)}" y="${H - 7}" text-anchor="middle" font-size="8.5" fill="#64748b">${e}a</text>`).join("")}
+
+                <path d="${curva(2)}" fill="none" stroke="#ef4444" stroke-width="1.3" stroke-dasharray="4 3"/>
+                <path d="${curva(1)}" fill="none" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3"/>
+                <path d="${curva(0)}" fill="none" stroke="#10b981" stroke-width="2"/>
+                <path d="${curva(-2)}" fill="none" stroke="#0284c7" stroke-width="1.3" stroke-dasharray="4 3"/>
+
+                <text x="${W - 22}" y="${mapY(imcParaZ(19, 2)) + 3}" font-size="8" font-weight="700" fill="#ef4444">P97</text>
+                <text x="${W - 22}" y="${mapY(imcParaZ(19, 1)) + 3}" font-size="8" font-weight="700" fill="#d97706">P85</text>
+                <text x="${W - 22}" y="${mapY(imcParaZ(19, 0)) + 3}" font-size="8" font-weight="700" fill="#059669">P50</text>
+                <text x="${W - 22}" y="${mapY(imcParaZ(19, -2)) + 3}" font-size="8" font-weight="700" fill="#0284c7">P3</text>
+
+                ${pts.length > 1 ? `<polyline fill="none" stroke="#0f172a" stroke-width="2.2" points="${pts.map(pt => `${mapX(pt.edadAnios).toFixed(1)},${mapY(pt.imc).toFixed(1)}`).join(" ")}"/>` : ""}
+                ${pts.map(pt => `
+                    <circle cx="${mapX(pt.edadAnios).toFixed(1)}" cy="${mapY(pt.imc).toFixed(1)}" r="4.8" fill="#0f172a" stroke="#ffffff" stroke-width="1.8"/>
+                    <text x="${mapX(pt.edadAnios).toFixed(1)}" y="${(mapY(pt.imc) - 8).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f172a">${fmt12(pt.imc)}</text>
+                `).join("")}
+            </svg>
+        `;
+    }
+
+    function obtenerRangosEmbarazoIOM12(imcPre, tipo = "unico") {
+        if (tipo === "gemelar") {
+            if (imcPre < 25) return { cat: "Gemelar (IMC < 25)", min13: 1.0, max13: 3.0, min40: 17.0, max40: 25.0 };
+            if (imcPre < 30) return { cat: "Gemelar (Sobrepeso)", min13: 1.0, max13: 2.5, min40: 14.0, max40: 23.0 };
+            return { cat: "Gemelar (Obesidad)", min13: 0.5, max13: 2.0, min40: 11.0, max40: 19.0 };
+        }
+        if (imcPre < 18.5) return { cat: "Bajo peso pregest.", min13: 0.5, max13: 2.0, min40: 12.5, max40: 18.0 };
+        if (imcPre < 25) return { cat: "Normopeso pregest.", min13: 0.5, max13: 2.0, min40: 11.5, max40: 16.0 };
+        if (imcPre < 30) return { cat: "Sobrepeso pregest.", min13: 0.5, max13: 2.0, min40: 7.0, max40: 11.5 };
+        return { cat: "Obesidad pregest.", min13: 0.5, max13: 2.0, min40: 5.0, max40: 9.0 };
+    }
+
+    function rangoGananciaParaSemana12(r, sem) {
+        const w = Math.max(0, Math.min(42, Number(sem) || 0));
+        if (w <= 13) {
+            return {
+                min: Math.round((r.min13 * (w / 13)) * 10) / 10,
+                max: Math.round((r.max13 * (w / 13)) * 10) / 10
+            };
+        }
+        const f = Math.min(1, (w - 13) / 27);
+        return {
+            min: Math.round((r.min13 + (r.min40 - r.min13) * f) * 10) / 10,
+            max: Math.round((r.max13 + (r.max40 - r.max13) * f) * 10) / 10
+        };
+    }
+
+    function construirCurvaEmbarazoSVG12(emb) {
+        const pesoPre = num12(emb?.pesoPre);
+        const talla = num12(emb?.talla);
+        if (!pesoPre || !talla) return "";
+        const imcPre = pesoPre / Math.pow(talla / 100, 2);
+        const r = obtenerRangosEmbarazoIOM12(imcPre, emb.tipo || "unico");
+
+        const W = 540, H = 195, padL = 38, padR = 20, padT = 16, padB = 26;
+        const iW = W - padL - padR, iH = H - padT - padB;
+        const minY = -2, maxY = Math.max(20, Math.ceil(r.max40 + 3));
+        const mapX = (s) => padL + (Math.max(0, Math.min(40, s)) / 40) * iW;
+        const mapY = (g) => padT + iH - ((Math.max(minY, Math.min(maxY, g)) - minY) / (maxY - minY)) * iH;
+
+        const poly = [
+            `${mapX(0)},${mapY(0)}`,
+            `${mapX(13)},${mapY(r.max13)}`,
+            `${mapX(40)},${mapY(r.max40)}`,
+            `${mapX(40)},${mapY(r.min40)}`,
+            `${mapX(13)},${mapY(r.min13)}`,
+            `${mapX(0)},${mapY(0)}`
+        ].join(" ");
+
+        const pts = (emb.controles || [])
+            .filter(c => c.semana > 0 && c.pesoActual > 0)
+            .sort((a, b) => a.semana - b.semana)
+            .map(c => ({ sem: Number(c.semana), gan: Math.round((Number(c.pesoActual) - pesoPre) * 10) / 10 }));
+
+        return `
+            <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:195px; display:block;">
+                <rect x="0" y="0" width="${W}" height="${H}" rx="10" fill="#fdf2f8"/>
+                ${[0, 5, 10, 15, 20].filter(v => v <= maxY).map(v => `
+                    <line x1="${padL}" y1="${mapY(v)}" x2="${W - padR}" y2="${mapY(v)}" stroke="#fbcfe8" stroke-dasharray="3 3"/>
+                    <text x="6" y="${mapY(v) + 3}" font-size="8.5" fill="#9d174d">${v > 0 ? "+" + v : v}kg</text>
+                `).join("")}
+                ${[0, 8, 13, 20, 28, 34, 40].map(s => `<text x="${mapX(s)}" y="${H - 7}" text-anchor="middle" font-size="8.5" fill="#831843">S${s}</text>`).join("")}
+
+                <polygon points="${poly}" fill="rgba(16, 185, 129, 0.22)" stroke="#10b981" stroke-width="1.6"/>
+                ${pts.length > 1 ? `<polyline fill="none" stroke="#db2777" stroke-width="2.4" points="${pts.map(pt => `${mapX(pt.sem).toFixed(1)},${mapY(pt.gan).toFixed(1)}`).join(" ")}"/>` : ""}
+                ${pts.map(pt => `
+                    <circle cx="${mapX(pt.sem).toFixed(1)}" cy="${mapY(pt.gan).toFixed(1)}" r="4.8" fill="#db2777" stroke="#ffffff" stroke-width="1.8"/>
+                    <text x="${mapX(pt.sem).toFixed(1)}" y="${(mapY(pt.gan) - 8).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#831843">${pt.gan > 0 ? "+" : ""}${fmt12(pt.gan)}</text>
+                `).join("")}
+            </svg>
+        `;
+    }
+
+    function renderTabNinosEmbarazoExt12() {
+        const cont = document.getElementById("clinBodyContainer");
+        const { p } = obtenerDBYPac12();
+        if (!cont || !p) return;
+
+        const edadEx = calcularEdadAniosExactos12(p.fechaNacimiento);
+        const modo = extState.subModoNE === "auto"
+            ? (edadEx !== null && edadEx < 19 ? "ninos" : (p.embarazoNutri.controles.length || p.embarazoNutri.pesoPre ? "embarazo" : "ninos"))
+            : extState.subModoNE;
+
+        const switcher = `
+            <div class="np12-mode-switch">
+                <button type="button" class="np12-mode-btn ${modo === "ninos" ? "active" : ""}" onclick="cambiarSubModoNE12('ninos')">👶 Pediatría — Percentiles OMS (2–19 años)</button>
+                <button type="button" class="np12-mode-btn ${modo === "embarazo" ? "active-emb" : ""}" onclick="cambiarSubModoNE12('embarazo')">🤰 Embarazo — Ganancia Gestacional (IOM)</button>
+            </div>
+        `;
+
+        if (modo === "ninos") {
+            const asc = [...p.pediatriaNutri].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+            const desc = [...asc].reverse();
+            const ult = desc[0] || null;
+            const edadDef = edadEx !== null && edadEx >= 2 && edadEx <= 19 ? edadEx : 10;
+
+            cont.innerHTML = switcher + `
+                <form class="clin-box" onsubmit="guardarControlPediatria12(event)">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.6rem;">
+                        <div>
+                            <strong style="font-size:0.9rem;">👶 Evaluación Pediátrica (Referencia OMS 2–19 años)</strong>
+                            <small style="display:block; color:var(--ink-500); font-size:0.73rem;">Calcula IMC/Edad, Talla/Edad, Percentiles y Puntaje Z automáticamente.</small>
+                        </div>
+                        ${ult ? `<button type="button" class="btn btn-secondary btn-sm" onclick="imprimirInformePediatriaA4_12()">🖨️ Informe Pediátrico A4</button>` : ""}
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.5rem; margin-bottom:0.6rem;">
+                        <div class="field"><label>Fecha *</label><input type="date" id="pedFec12" value="${hoy12()}" required></div>
+                        <div class="field"><label>Sexo</label>
+                            <select id="pedSexo12" onchange="recalcPediatriaLive12()">
+                                <option value="F" ${p.sexoBiologico === "F" ? "selected" : ""}>Femenino</option>
+                                <option value="M" ${p.sexoBiologico === "M" ? "selected" : ""}>Masculino</option>
+                            </select>
+                        </div>
+                        <div class="field"><label>Edad (años) *</label><input type="number" step="0.1" min="2" max="19" id="pedEdad12" value="${edadDef}" required oninput="recalcPediatriaLive12()"></div>
+                        <div class="field"><label>Peso (kg) *</label><input type="number" step="0.1" id="pedPeso12" value="${ult?.peso ?? ""}" required placeholder="Ej: 32.5" oninput="recalcPediatriaLive12()"></div>
+                        <div class="field"><label>Talla (cm) *</label><input type="number" step="0.5" id="pedTalla12" value="${ult?.talla ?? ""}" required placeholder="Ej: 138" oninput="recalcPediatriaLive12()"></div>
+                    </div>
+
+                    <div id="pedPreviewLive12" class="nutri-idx-grid" style="margin-bottom:0.65rem;"></div>
+
+                    <div class="field" style="margin-bottom:0.65rem;"><label>Nota Clínica / Observaciones</label><input type="text" id="pedNota12" placeholder="Ej: Buen crecimiento lineal, ajustar colaciones escolares..."></div>
+                    <button type="submit" class="btn btn-ok btn-sm" style="width:100%;">💾 Guardar Control Pediátrico</button>
+                </form>
+
+                <div class="np12-chart-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; font-size:0.77rem;">
+                        <strong>📈 Curva OMS de IMC para la Edad (${p.sexoBiologico === "M" ? "Niños" : "Niñas"} 2–19 años)</strong>
+                        <small style="color:var(--ink-500);">P3 • P50 • P85 • P97 (orientativo)</small>
+                    </div>
+                    ${construirCurvaOmsImcSVG12(p.sexoBiologico, asc)}
+                </div>
+
+                <div class="table-wrap" style="max-height:210px; overflow-y:auto;">
+                    <table class="app-table" style="font-size:0.78rem;">
+                        <thead><tr><th>Fecha</th><th>Edad</th><th>Peso / Talla</th><th>IMC (Perc. / Z)</th><th>Talla/Edad (Perc.)</th><th>Diagnóstico</th><th></th></tr></thead>
+                        <tbody>
+                            ${desc.length === 0 ? `<tr><td colspan="7"><div class="empty-box" style="padding:0.85rem;">Sin controles pediátricos registrados.</div></td></tr>` :
+                            desc.map(c => `
+                                <tr>
+                                    <td><b>${esc12(c.fecha)}</b></td>
+                                    <td>${fmt12(c.edadAnios)} a</td>
+                                    <td><b>${fmt12(c.peso)} kg</b> • ${c.talla} cm</td>
+                                    <td><b>${fmt12(c.imc)}</b> (P${fmt12(c.pImc)} / Z ${c.zImc > 0 ? "+" : ""}${fmt12(c.zImc, 2)})</td>
+                                    <td>P${fmt12(c.pTalla)} (Z ${c.zTalla > 0 ? "+" : ""}${fmt12(c.zTalla, 2)})</td>
+                                    <td><span class="badge" style="background:${c.diagImc?.col || "#10b981"}; color:#fff; font-size:0.68rem;">${esc12(c.diagImc?.txt || "-")}</span></td>
+                                    <td><button type="button" class="btn btn-danger btn-sm" style="min-height:24px; padding:0 6px;" onclick="eliminarControlPediatria12(${c.id})">✕</button></td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            recalcPediatriaLive12();
+        } else {
+            const emb = p.embarazoNutri;
+            const ascAnt = [...(p.antropometria || [])].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+            const ultAnt = ascAnt[ascAnt.length - 1] || {};
+            const pesoPreVal = emb.pesoPre || ultAnt.peso || "";
+            const tallaVal = emb.talla || ultAnt.talla || "";
+            const controlesDesc = [...emb.controles].sort((a, b) => Number(b.semana) - Number(a.semana));
+            const ultEmb = controlesDesc[0] || null;
+            const imcPre = (num12(pesoPreVal) && num12(tallaVal)) ? Math.round((num12(pesoPreVal) / Math.pow(num12(tallaVal) / 100, 2)) * 10) / 10 : null;
+            const rngInfo = imcPre ? obtenerRangosEmbarazoIOM12(imcPre, emb.tipo) : null;
+
+            cont.innerHTML = switcher + `
+                <form class="clin-box" onsubmit="guardarControlEmbarazo12(event)">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.6rem;">
+                        <div>
+                            <strong style="font-size:0.9rem;">🤰 Seguimiento Nutricional en Embarazo (Guía IOM)</strong>
+                            <small style="display:block; color:var(--ink-500); font-size:0.73rem;">Evaluación semanal de ganancia de peso y calorías extra por trimestre.</small>
+                        </div>
+                        ${ultEmb ? `<button type="button" class="btn btn-secondary btn-sm" onclick="imprimirInformeEmbarazoA4_12()">🖨️ Informe Gestacional A4</button>` : ""}
+                    </div>
+
+                    <div class="grid-3" style="margin-bottom:0.6rem; background:rgba(219,39,119,0.06); padding:0.6rem; border-radius:12px; border:1px solid rgba(219,39,119,0.22);">
+                        <div class="field"><label>Peso Pregestacional (kg) *</label><input type="number" step="0.1" id="embPesoPre12" value="${esc12(pesoPreVal)}" required oninput="recalcEmbarazoLive12()"></div>
+                        <div class="field"><label>Talla (cm) *</label><input type="number" step="0.5" id="embTalla12" value="${esc12(tallaVal)}" required oninput="recalcEmbarazoLive12()"></div>
+                        <div class="field"><label>Tipo de Embarazo</label>
+                            <select id="embTipo12" onchange="recalcEmbarazoLive12()">
+                                <option value="unico" ${emb.tipo !== "gemelar" ? "selected" : ""}>Único</option>
+                                <option value="gemelar" ${emb.tipo === "gemelar" ? "selected" : ""}>Gemelar / Múltiple</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid-3" style="margin-bottom:0.6rem;">
+                        <div class="field"><label>Fecha Control *</label><input type="date" id="embFec12" value="${hoy12()}" required></div>
+                        <div class="field"><label>Semana Gestacional (1–42) *</label><input type="number" min="1" max="42" id="embSem12" value="${ultEmb ? Math.min(42, Number(ultEmb.semana) + 4) : 16}" required oninput="recalcEmbarazoLive12()"></div>
+                        <div class="field"><label>Peso Actual (kg) *</label><input type="number" step="0.1" id="embPesoAct12" required placeholder="Ej: 66.5" oninput="recalcEmbarazoLive12()"></div>
+                    </div>
+
+                    <div id="embPreviewLive12" class="nutri-idx-grid" style="margin-bottom:0.65rem;"></div>
+
+                    <div class="field" style="margin-bottom:0.65rem;"><label>Observaciones / Suplementación (Ácido fólico, Hierro, Calcio)</label><input type="text" id="embNota12" placeholder="Ej: Náuseas controladas, suplementando hierro y ácido fólico..."></div>
+                    <button type="submit" class="btn btn-primary btn-sm" style="width:100%; background:#db2777; border-color:#db2777;">💾 Guardar Control Gestacional</button>
+                </form>
+
+                ${rngInfo ? `
+                    <div class="np12-chart-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; font-size:0.77rem; flex-wrap:wrap; gap:0.4rem;">
+                            <strong>📈 Curva de Ganancia de Peso (${esc12(rngInfo.cat)})</strong>
+                            <span class="badge badge-ok">Meta total: +${fmt12(rngInfo.min40)} a +${fmt12(rngInfo.max40)} kg</span>
+                        </div>
+                        ${construirCurvaEmbarazoSVG12({ ...emb, pesoPre: pesoPreVal, talla: tallaVal })}
+                    </div>
+                ` : ""}
+
+                <div class="table-wrap" style="max-height:210px; overflow-y:auto;">
+                    <table class="app-table" style="font-size:0.78rem;">
+                        <thead><tr><th>Fecha</th><th>Semana</th><th>Peso Actual</th><th>Ganancia</th><th>Rango Esperado</th><th>Estado</th><th>Nota</th><th></th></tr></thead>
+                        <tbody>
+                            ${controlesDesc.length === 0 ? `<tr><td colspan="8"><div class="empty-box" style="padding:0.85rem;">Sin controles gestacionales cargados.</div></td></tr>` :
+                            controlesDesc.map(c => `
+                                <tr>
+                                    <td><b>${esc12(c.fecha)}</b></td>
+                                    <td><b>Sem. ${c.semana}</b></td>
+                                    <td>${fmt12(c.pesoActual)} kg</td>
+                                    <td><b>${c.ganancia > 0 ? "+" : ""}${fmt12(c.ganancia)} kg</b></td>
+                                    <td>+${fmt12(c.minEsp)} a +${fmt12(c.maxEsp)} kg</td>
+                                    <td><span class="badge" style="background:${c.colEstado || "#10b981"}; color:#fff; font-size:0.67rem;">${esc12(c.estadoTxt || "-")}</span></td>
+                                    <td>${esc12(c.nota || "-")}</td>
+                                    <td><button type="button" class="btn btn-danger btn-sm" style="min-height:24px; padding:0 6px;" onclick="eliminarControlEmbarazo12(${c.id})">✕</button></td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            recalcEmbarazoLive12();
+        }
+    }
+
+    window.cambiarSubModoNE12 = function (m) {
+        extState.subModoNE = m;
+        renderTabNinosEmbarazoExt12();
+    };
+
+    window.recalcPediatriaLive12 = function () {
+        const box = document.getElementById("pedPreviewLive12");
+        if (!box) return;
+        const r = calcularOmsPediatria12({
+            sexo: document.getElementById("pedSexo12")?.value || "F",
+            edadAnios: num12(document.getElementById("pedEdad12")?.value),
+            peso: num12(document.getElementById("pedPeso12")?.value),
+            talla: num12(document.getElementById("pedTalla12")?.value)
+        });
+        if (!r) {
+            box.innerHTML = `<div class="nutri-idx-item">Ingresá edad, peso y talla para ver percentiles OMS al instante.</div>`;
+            return;
+        }
+        box.innerHTML = `
+            <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">IMC / Edad</small><b style="color:${r.diagImc.col};">${fmt12(r.imc)} • P${fmt12(r.pImc)} (Z ${r.zImc > 0 ? "+" : ""}${fmt12(r.zImc, 2)})</b></div>
+            <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">Clasificación OMS</small><b style="color:${r.diagImc.col};">${r.diagImc.txt}</b></div>
+            <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">Talla / Edad</small><b style="color:${r.diagTalla.col};">P${fmt12(r.pTalla)} (Z ${r.zTalla > 0 ? "+" : ""}${fmt12(r.zTalla, 2)}) • ${r.diagTalla.txt}</b></div>
+        `;
+    };
+
+    window.guardarControlPediatria12 = function (e) {
+        e.preventDefault();
+        const { db, p } = obtenerDBYPac12();
+        if (!p) return;
+        const sexo = document.getElementById("pedSexo12")?.value || p.sexoBiologico || "F";
+        const edadAnios = num12(document.getElementById("pedEdad12")?.value);
+        const peso = num12(document.getElementById("pedPeso12")?.value);
+        const talla = num12(document.getElementById("pedTalla12")?.value);
+        const r = calcularOmsPediatria12({ sexo, edadAnios, peso, talla });
+        if (!r) return;
+
+        p.sexoBiologico = sexo;
+        p.pediatriaNutri.push({
+            id: Date.now(),
+            fecha: document.getElementById("pedFec12")?.value || hoy12(),
+            peso, talla,
+            ...r,
+            nota: (document.getElementById("pedNota12")?.value || "").trim()
+        });
+        guardarDatosConsultorioCDM(db);
+        toast12(`👶 Control pediátrico guardado (IMC P${fmt12(r.pImc)}).`);
+        renderTabNinosEmbarazoExt12();
+    };
+
+    window.eliminarControlPediatria12 = function (idC) {
+        if (!confirm("🗑️ ¿Eliminar este control pediátrico?")) return;
+        const { db, p } = obtenerDBYPac12();
+        if (!p) return;
+        p.pediatriaNutri = p.pediatriaNutri.filter(x => Number(x.id) !== Number(idC));
+        guardarDatosConsultorioCDM(db);
+        renderTabNinosEmbarazoExt12();
+    };
+
+    window.imprimirInformePediatriaA4_12 = function () {
+        const { p } = obtenerDBYPac12();
+        if (!p || !p.pediatriaNutri.length) return;
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Consultorio" };
+        const asc = [...p.pediatriaNutri].sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+        imprimirA4Ext12(`
+            <div style="border-bottom:2.5px solid #16a34a; padding-bottom:0.7rem; margin-bottom:0.9rem; display:flex; justify-content:space-between;">
+                <div>
+                    <div style="font-size:0.7rem; font-weight:800; color:#16a34a;">EVALUACIÓN PEDIÁTRICA — REFERENCIA OMS</div>
+                    <h2 style="margin:2px 0;">${esc12(p.apellido)}, ${esc12(p.nombre)}</h2>
+                    <small>${esc12(lic.nombreEntidad)}</small>
+                </div>
+                <div style="text-align:right; font-size:0.8rem;"><b>Emisión:</b> ${new Date().toLocaleDateString("es-AR")}</div>
+            </div>
+            <div style="margin-bottom:0.9rem;">${construirCurvaOmsImcSVG12(p.sexoBiologico, asc)}</div>
+            <table>
+                <thead><tr><th>Fecha</th><th>Edad</th><th>Peso / Talla</th><th>IMC (Percentil / Z)</th><th>Talla/Edad (Percentil)</th><th>Diagnóstico</th></tr></thead>
+                <tbody>
+                    ${[...asc].reverse().map(c => `<tr><td><b>${esc12(c.fecha)}</b></td><td>${fmt12(c.edadAnios)} años</td><td>${fmt12(c.peso)} kg / ${c.talla} cm</td><td><b>${fmt12(c.imc)}</b> (P${fmt12(c.pImc)} / Z ${fmt12(c.zImc, 2)})</td><td>P${fmt12(c.pTalla)} (Z ${fmt12(c.zTalla, 2)})</td><td>${esc12(c.diagImc?.txt || "-")}</td></tr>`).join("")}
+                </tbody>
+            </table>
+        `);
+    };
+
+    window.recalcEmbarazoLive12 = function () {
+        const box = document.getElementById("embPreviewLive12");
+        if (!box) return;
+        const pesoPre = num12(document.getElementById("embPesoPre12")?.value);
+        const talla = num12(document.getElementById("embTalla12")?.value);
+        const tipo = document.getElementById("embTipo12")?.value || "unico";
+        const sem = num12(document.getElementById("embSem12")?.value);
+        const pesoAct = num12(document.getElementById("embPesoAct12")?.value);
+
+        if (!pesoPre || !talla) {
+            box.innerHTML = `<div class="nutri-idx-item">Cargá Peso pregestacional y Talla para ver los rangos IOM.</div>`;
+            return;
+        }
+        const imcPre = Math.round((pesoPre / Math.pow(talla / 100, 2)) * 10) / 10;
+        const rng = obtenerRangosEmbarazoIOM12(imcPre, tipo);
+        const extraKcal = sem <= 13 ? "+0 kcal (1° trim.)" : (sem <= 27 ? "+340 kcal/día (2° trim.)" : "+452 kcal/día (3° trim.)");
+
+        let htmlEstado = `<div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">Ganancia actual</small><span>Cargá peso actual</span></div>`;
+        if (sem && pesoAct) {
+            const gan = Math.round((pesoAct - pesoPre) * 10) / 10;
+            const esp = rangoGananciaParaSemana12(rng, sem);
+            let txt = "Adecuada ✓", col = "#10b981";
+            if (gan < esp.min) { txt = "Por debajo"; col = "#0284c7"; }
+            else if (gan > esp.max) { txt = "Por encima"; col = "#f59e0b"; }
+            htmlEstado = `<div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">Sem. ${sem}: ${gan > 0 ? "+" : ""}${fmt12(gan)} kg</small><b style="color:${col};">${txt} (esp: +${fmt12(esp.min)} a +${fmt12(esp.max)} kg)</b></div>`;
+        }
+
+        box.innerHTML = `
+            <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">IMC Pregestacional</small><b>${fmt12(imcPre)} (${rng.cat})</b></div>
+            <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">Meta Total 40 sem.</small><b style="color:#db2777;">+${fmt12(rng.min40)} a +${fmt12(rng.max40)} kg</b></div>
+            ${htmlEstado}
+            <div class="nutri-idx-item"><small style="display:block; color:var(--ink-500); font-weight:700;">Adicional energético</small><b>${extraKcal}</b></div>
+        `;
+    };
+
+    window.guardarControlEmbarazo12 = function (e) {
+        e.preventDefault();
+        const { db, p } = obtenerDBYPac12();
+        if (!p) return;
+        const pesoPre = num12(document.getElementById("embPesoPre12")?.value);
+        const talla = num12(document.getElementById("embTalla12")?.value);
+        const tipo = document.getElementById("embTipo12")?.value || "unico";
+        const sem = Math.round(num12(document.getElementById("embSem12")?.value) || 0);
+        const pesoAct = num12(document.getElementById("embPesoAct12")?.value);
+        if (!pesoPre || !talla || !sem || !pesoAct) return;
+
+        const imcPre = Math.round((pesoPre / Math.pow(talla / 100, 2)) * 10) / 10;
+        const rng = obtenerRangosEmbarazoIOM12(imcPre, tipo);
+        const esp = rangoGananciaParaSemana12(rng, sem);
+        const gan = Math.round((pesoAct - pesoPre) * 10) / 10;
+        let estadoTxt = "Adecuada ✓", colEstado = "#10b981";
+        if (gan < esp.min) { estadoTxt = "Por debajo"; colEstado = "#0284c7"; }
+        else if (gan > esp.max) { estadoTxt = "Por encima"; colEstado = "#f59e0b"; }
+
+        p.embarazoNutri.pesoPre = pesoPre;
+        p.embarazoNutri.talla = talla;
+        p.embarazoNutri.tipo = tipo;
+        p.embarazoNutri.controles.push({
+            id: Date.now(),
+            fecha: document.getElementById("embFec12")?.value || hoy12(),
+            semana: sem,
+            pesoActual: pesoAct,
+            ganancia: gan,
+            minEsp: esp.min,
+            maxEsp: esp.max,
+            estadoTxt, colEstado,
+            nota: (document.getElementById("embNota12")?.value || "").trim()
+        });
+        guardarDatosConsultorioCDM(db);
+        toast12(`🤰 Control de semana ${sem} guardado (${estadoTxt}).`);
+        renderTabNinosEmbarazoExt12();
+    };
+
+    window.eliminarControlEmbarazo12 = function (idC) {
+        if (!confirm("🗑️ ¿Eliminar este control gestacional?")) return;
+        const { db, p } = obtenerDBYPac12();
+        if (!p) return;
+        p.embarazoNutri.controles = p.embarazoNutri.controles.filter(x => Number(x.id) !== Number(idC));
+        guardarDatosConsultorioCDM(db);
+        renderTabNinosEmbarazoExt12();
+    };
+
+    window.imprimirInformeEmbarazoA4_12 = function () {
+        const { p } = obtenerDBYPac12();
+        if (!p || !p.embarazoNutri?.controles?.length) return;
+        const emb = p.embarazoNutri;
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Consultorio" };
+        imprimirA4Ext12(`
+            <div style="border-bottom:2.5px solid #db2777; padding-bottom:0.7rem; margin-bottom:0.9rem; display:flex; justify-content:space-between;">
+                <div>
+                    <div style="font-size:0.7rem; font-weight:800; color:#db2777;">CONTROL NUTRICIONAL GESTACIONAL (IOM)</div>
+                    <h2 style="margin:2px 0;">${esc12(p.apellido)}, ${esc12(p.nombre)}</h2>
+                    <small>${esc12(lic.nombreEntidad)} • Peso pregest.: <b>${fmt12(emb.pesoPre)} kg</b> • Talla: <b>${emb.talla} cm</b></small>
+                </div>
+                <div style="text-align:right; font-size:0.8rem;"><b>Emisión:</b> ${new Date().toLocaleDateString("es-AR")}</div>
+            </div>
+            <div style="margin-bottom:0.9rem;">${construirCurvaEmbarazoSVG12(emb)}</div>
+            <table>
+                <thead><tr><th>Fecha</th><th>Semana</th><th>Peso Actual</th><th>Ganancia</th><th>Rango Esperado</th><th>Estado</th><th>Nota</th></tr></thead>
+                <tbody>
+                    ${[...emb.controles].sort((a, b) => b.semana - a.semana).map(c => `<tr><td><b>${esc12(c.fecha)}</b></td><td>Sem. ${c.semana}</td><td>${fmt12(c.pesoActual)} kg</td><td><b>${c.ganancia > 0 ? "+" : ""}${fmt12(c.ganancia)} kg</b></td><td>+${fmt12(c.minEsp)} a +${fmt12(c.maxEsp)} kg</td><td>${esc12(c.estadoTxt)}</td><td>${esc12(c.nota || "-")}</td></tr>`).join("")}
+                </tbody>
+            </table>
+        `);
+    };
+
+    // =====================================================================
+    // E. INYECCIÓN AUTOMÁTICA EN EL MODAL CLÍNICO (SIN TOCAR EL CÓDIGO BASE)
+    // =====================================================================
+    window.abrirTabNutriPlus12 = function (tabKey) {
+        extState.tabCustom = tabKey;
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        if (!modal) return;
+        modal.querySelectorAll(".clin-tabs .clin-tab").forEach(b => {
+            const esEste = b.dataset.npTab === tabKey;
+            b.classList.toggle("active", esEste);
+            b.style.background = esEste ? "#16a34a" : "";
+        });
+        if (tabKey === "cuest_nutri") renderTabCuestionariosExt12();
+        else if (tabKey === "ninos_emb_nutri") renderTabNinosEmbarazoExt12();
+    };
+
+    function actualizarContadoresTabsExtra12() {
+        const { p } = obtenerDBYPac12();
+        if (!p) return;
+        const bC = document.querySelector('#modalSuiteClinicaProCDM .clin-tab[data-np-tab="cuest_nutri"]');
+        if (bC) bC.textContent = `📝 Cuestionarios (${p.cuestionariosNutri.length})`;
+    }
+
+    let aplicando12 = false;
+    function aplicarMejorasModalClinica12() {
+        if (aplicando12) return;
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        if (!modal || modal.classList.contains("hidden")) return;
+
+        aplicando12 = true;
+        try {
+            inyectarCSSNutriPlus12();
+            const { p } = obtenerDBYPac12();
+
+            // 1. Subida directa de archivos en Estudios (todas las especialidades)
+            inyectarUploaderEnDocumentos12(modal);
+
+            // 2. Funciones exclusivas de Nutrición
+            if (esNutricionPac12(p)) {
+                const tabsBar = modal.querySelector(".clin-tabs");
+                if (tabsBar && !tabsBar.querySelector('[data-np-tab="cuest_nutri"]')) {
+                    const btnHab = tabsBar.querySelector('button[onclick*="habitos_nutri"]');
+
+                    const bCuest = document.createElement("button");
+                    bCuest.type = "button";
+                    bCuest.className = "clin-tab";
+                    bCuest.dataset.npTab = "cuest_nutri";
+                    bCuest.textContent = `📝 Cuestionarios (${p.cuestionariosNutri.length})`;
+                    bCuest.onclick = () => abrirTabNutriPlus12("cuest_nutri");
+
+                    const bNE = document.createElement("button");
+                    bNE.type = "button";
+                    bNE.className = "clin-tab";
+                    bNE.dataset.npTab = "ninos_emb_nutri";
+                    bNE.textContent = `👶 Niños / 🤰 Embarazo`;
+                    bNE.onclick = () => abrirTabNutriPlus12("ninos_emb_nutri");
+
+                    if (btnHab) {
+                        btnHab.insertAdjacentElement("afterend", bNE);
+                        btnHab.insertAdjacentElement("afterend", bCuest);
+                    } else {
+                        tabsBar.appendChild(bCuest);
+                        tabsBar.appendChild(bNE);
+                    }
+                }
+
+                aplicarCamposVisiblesAntro12(modal);
+            }
+        } finally {
+            aplicando12 = false;
+        }
+    }
+
+    function instalarHooksClinicaPlus12() {
+        if (typeof window.abrirSuiteClinicaPacientePro === "function" && !window.__cdmHookAbrirPlus12) {
+            window.__cdmHookAbrirPlus12 = true;
+            const _origAbrir = window.abrirSuiteClinicaPacientePro;
+            window.abrirSuiteClinicaPacientePro = function (idPac, tabOpt) {
+                extState.pacId = Number(idPac);
+                extState.tabCustom = null;
+                extState.subModoNE = "auto";
+                const res = _origAbrir.apply(this, arguments);
+                aplicarMejorasModalClinica12();
+                observarModalClinica12();
+                return res;
+            };
+        }
+
+        if (typeof window.cambiarTabSuiteClinica === "function" && !window.__cdmHookCambiarPlus12) {
+            window.__cdmHookCambiarPlus12 = true;
+            const _origCambiar = window.cambiarTabSuiteClinica;
+            window.cambiarTabSuiteClinica = function (tab) {
+                extState.tabCustom = null;
+                const res = _origCambiar.apply(this, arguments);
+                aplicarMejorasModalClinica12();
+                return res;
+            };
+        }
+    }
+
+    let __obsClinica12 = null;
+    function observarModalClinica12() {
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        if (!modal || __obsClinica12) return;
+        __obsClinica12 = new MutationObserver(() => {
+            if (!aplicando12 && !extState.tabCustom) {
+                aplicarMejorasModalClinica12();
+            }
+        });
+        __obsClinica12.observe(modal, { childList: true, subtree: false });
+    }
+
+    instalarHooksClinicaPlus12();
+    document.addEventListener("DOMContentLoaded", instalarHooksClinicaPlus12);
+})();
 })();
