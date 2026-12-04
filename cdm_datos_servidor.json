@@ -3564,7 +3564,7 @@
     },
     "isnardi_sofia_202": {
       "claveClub": "isnardi_sofia_202",
-      "ultimaActualizacionISO": "2026-12-04T00:12:52.158Z",
+      "ultimaActualizacionISO": "2026-12-04T00:59:14.444Z",
       "personas": [],
       "rutinas": [],
       "partidos": [],
@@ -3665,10 +3665,14 @@
               "formula": "mifflin",
               "actividad": 1.375,
               "usarPesoAjustado": false,
-              "ajusteKcal": -300,
+              "ajusteKcal": 400,
               "modoMacros": "gkg",
               "protVal": 1.6,
-              "grasVal": 0.8
+              "grasVal": 0.8,
+              "tmb": 1609,
+              "get": 2212,
+              "kcalObj": 2612,
+              "ultimoResumen": "TMB 1609 kcal • GET 2212 kcal • Meta 2612 kcal (P: 130g | C: 377g | G: 65g)"
             },
             "habitosNutri": {
               "patologias": "",
@@ -3679,15 +3683,15 @@
               "hidratacion": ""
             },
             "planNutri": {
-              "objetivo": "Rendimiento Deportivo",
-              "kcal": "",
-              "prot": "",
-              "carb": "",
-              "grasas": "",
-              "agua": "2.5 L",
+              "objetivo": "Hipertrofia / Masa Muscular",
+              "kcal": "2612 kcal",
+              "prot": "130 g (1,6 g/kg)",
+              "carb": "377 g (4,7 g/kg)",
+              "grasas": "65 g (0,8 g/kg)",
+              "agua": "2,8 L",
               "desayuno": "",
               "colacionAM": "",
-              "almuerzo": "",
+              "almuerzo": "• Huevos enteros + claras (2 huevos + 2 claras — 175 kcal | P:20g C:1g G:10g)",
               "merienda": "",
               "cena": "",
               "colacionPM": "",
@@ -3756,7 +3760,11 @@
         ],
         "profesionales": [],
         "sesiones": [],
-        "derivaciones": []
+        "derivaciones": [],
+        "configNutricion": {
+          "comidasCustom": [],
+          "comidasOcultas": []
+        }
       },
       "finanzasMovimientos": [],
       "subAdmins": [],

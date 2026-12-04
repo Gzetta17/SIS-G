@@ -4592,3 +4592,1199 @@
     document.addEventListener("DOMContentLoaded", instalarHooksClinicaPlus12);
 })();
 })();
+// =========================================================================
+// 13. NAVEGACIÓN PRO (4 GRUPOS + SUB-BARRA EN PC/MÓVIL) Y GUÍA DE COMIDAS 100% EDITABLE
+//     - Cada profesional edita título, categorías y TODAS las comidas (incluidas las base)
+//     - Guardado por comercio en db.configNutricion (sincronizado con MongoDB)
+//     - Compatible con modo "profesional" y modo "paciente" (Portal del Usuario)
+// =========================================================================
+(function () {
+    if (window.__cdmGuiaComidasNutri13) return;
+    window.__cdmGuiaComidasNutri13 = true;
+
+    const CATS_BASE_13 = [
+        { key: "proteinas", label: "🥩 Proteínas", color: "#0284c7" },
+        { key: "carbohidratos", label: "🍚 Carbohidratos", color: "#16a34a" },
+        { key: "grasas", label: "🥑 Grasas Saludables", color: "#d97706" },
+        { key: "desayuno", label: "☕ Desayunos / Meriendas", color: "#7c3aed" },
+        { key: "platos", label: "🍽️ Almuerzos / Cenas", color: "#0d9488" },
+        { key: "snacks", label: "🍎 Snacks / Entreno", color: "#db2777" }
+    ];
+
+    const TAGS_COMIDAS_13 = ["Sin TACC", "Vegetariano", "Alto en Proteína", "Rápido", "Pre/Post Entreno"];
+
+    const COMIDAS_BASE_13 = [
+        // PROTEÍNAS
+        { id: "b_p1", cat: "proteinas", nombre: "Pechuga de pollo a la plancha", porcion: "150 g cocidos", kcal: 245, prot: 46, carb: 0, gras: 5, tags: ["Sin TACC", "Alto en Proteína", "Rápido"], desc: "Proteína magra de alto valor biológico. Ideal condimentada con limón, pimentón y hierbas.", visiblePaciente: true },
+        { id: "b_p2", cat: "proteinas", nombre: "Huevos enteros + claras", porcion: "2 huevos + 2 claras", kcal: 175, prot: 20, carb: 1, gras: 10, tags: ["Sin TACC", "Vegetariano", "Alto en Proteína", "Rápido"], desc: "Versátil para revueltos, omelette o duro. Aporta colina, vitamina D y proteína completa.", visiblePaciente: true },
+        { id: "b_p3", cat: "proteinas", nombre: "Carne vacuna magra (peceto / lomo / cuadril)", porcion: "150 g cocidos", kcal: 255, prot: 41, carb: 0, gras: 9, tags: ["Sin TACC", "Alto en Proteína"], desc: "Fuente excelente de hierro hemo, zinc y vitamina B12.", visiblePaciente: true },
+        { id: "b_p4", cat: "proteinas", nombre: "Filet de merluza / pescado blanco", porcion: "180 g cocidos", kcal: 180, prot: 36, carb: 0, gras: 3, tags: ["Sin TACC", "Alto en Proteína", "Rápido"], desc: "Muy liviano y de fácil digestión. Ideal para la cena al horno con vegetales.", visiblePaciente: true },
+        { id: "b_p5", cat: "proteinas", nombre: "Atún al natural (lata escurrida)", porcion: "1 lata (120 g)", kcal: 135, prot: 30, carb: 0, gras: 1, tags: ["Sin TACC", "Alto en Proteína", "Rápido"], desc: "Recurso práctico para resolver ensaladas, tartas o sándwiches sin cocinar.", visiblePaciente: true },
+        { id: "b_p6", cat: "proteinas", nombre: "Yogur natural o griego descremado", porcion: "200 g (1 pote)", kcal: 120, prot: 14, carb: 10, gras: 2, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Aporta probióticos, calcio y proteína de buena saciedad para desayunos o colaciones.", visiblePaciente: true },
+        { id: "b_p7", cat: "proteinas", nombre: "Queso Port Salut light / Ricota magra", porcion: "60 g (1 porción)", kcal: 125, prot: 14, carb: 2, gras: 7, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Fácil de sumar en tostadas, omelettes, rellenos de tartas o ensaladas.", visiblePaciente: true },
+        { id: "b_p8", cat: "proteinas", nombre: "Tofu firme / Soja texturizada hidratada", porcion: "150 g", kcal: 165, prot: 18, carb: 5, gras: 8, tags: ["Sin TACC", "Vegetariano", "Alto en Proteína"], desc: "Proteína vegetal completa. Saltear con salsa de soja, ajo y jengibre.", visiblePaciente: true },
+
+        // CARBOHIDRATOS
+        { id: "b_c1", cat: "carbohidratos", nombre: "Avena arrollada tradicional", porcion: "40 g (4 cdas)", kcal: 150, prot: 5, carb: 27, gras: 3, tags: ["Vegetariano", "Rápido", "Pre/Post Entreno"], desc: "Rica en fibra soluble (betaglucanos). Excelente para saciedad y energía sostenida.", visiblePaciente: true },
+        { id: "b_c2", cat: "carbohidratos", nombre: "Arroz yamaní o integral cocido", porcion: "150 g cocidos", kcal: 185, prot: 4, carb: 39, gras: 1.5, tags: ["Sin TACC", "Vegetariano", "Pre/Post Entreno"], desc: "Carbohidrato complejo de absorción gradual, ideal para acompañar proteínas en almuerzos.", visiblePaciente: true },
+        { id: "b_c3", cat: "carbohidratos", nombre: "Papa o batata al horno / hervida", porcion: "180 g cocidos", kcal: 160, prot: 3, carb: 37, gras: 0.2, tags: ["Sin TACC", "Vegetariano", "Pre/Post Entreno"], desc: "Muy saciante, rica en potasio y de excelente tolerancia digestiva.", visiblePaciente: true },
+        { id: "b_c4", cat: "carbohidratos", nombre: "Lentejas o garbanzos cocidos", porcion: "150 g cocidos", kcal: 195, prot: 13, carb: 33, gras: 1.5, tags: ["Sin TACC", "Vegetariano"], desc: "Combinan carbohidratos de bajo índice glucémico, fibra y proteína vegetal.", visiblePaciente: true },
+        { id: "b_c5", cat: "carbohidratos", nombre: "Pan integral / masa madre", porcion: "2 rebanadas (60 g)", kcal: 150, prot: 6, carb: 28, gras: 2, tags: ["Vegetariano", "Rápido"], desc: "Elegir versiones con harina integral como primer ingrediente.", visiblePaciente: true },
+        { id: "b_c6", cat: "carbohidratos", nombre: "Quinoa cocida", porcion: "150 g cocidos", kcal: 180, prot: 6.5, carb: 32, gras: 3, tags: ["Sin TACC", "Vegetariano"], desc: "Pseudocereal libre de gluten con buena densidad nutricional para bowls y ensaladas.", visiblePaciente: true },
+        { id: "b_c7", cat: "carbohidratos", nombre: "Fruta fresca de estación (banana / manzana)", porcion: "1 unidad mediana", kcal: 95, prot: 1, carb: 24, gras: 0.3, tags: ["Sin TACC", "Vegetariano", "Rápido", "Pre/Post Entreno"], desc: "Aporta agua, fibra, vitaminas y energía rápida antes de entrenar.", visiblePaciente: true },
+
+        // GRASAS SALUDABLES
+        { id: "b_g1", cat: "grasas", nombre: "Palta fresca", porcion: "½ unidad chica (60 g)", kcal: 100, prot: 1.2, carb: 5, gras: 9, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Grasas monoinsaturadas cardio-saludables, potasio y fibra.", visiblePaciente: true },
+        { id: "b_g2", cat: "grasas", nombre: "Aceite de oliva extra virgen (en crudo)", porcion: "1 cda sopera (10 ml)", kcal: 90, prot: 0, carb: 0, gras: 10, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Ideal para condimentar ensaladas y vegetales cocidos en crudo.", visiblePaciente: true },
+        { id: "b_g3", cat: "grasas", nombre: "Frutos secos (nueces / almendras)", porcion: "20 g (1 puñado chico)", kcal: 125, prot: 4, carb: 4, gras: 11, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Aportan omega-3 vegetal, magnesio y gran poder saciante.", visiblePaciente: true },
+        { id: "b_g4", cat: "grasas", nombre: "Pasta de maní 100% natural (sin azúcar)", porcion: "1 cda (15 g)", kcal: 95, prot: 4, carb: 3, gras: 8, tags: ["Sin TACC", "Vegetariano", "Rápido", "Pre/Post Entreno"], desc: "Verificar en ingredientes que diga únicamente 'maní tostado'.", visiblePaciente: true },
+        { id: "b_g5", cat: "grasas", nombre: "Mix de semillas (chía, lino, girasol)", porcion: "1 cda (12 g)", kcal: 65, prot: 2.5, carb: 4, gras: 5, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Sumar molidas o hidratadas en yogur, ensaladas o avena para mejorar la absorción de omega-3.", visiblePaciente: true },
+        { id: "b_g6", cat: "grasas", nombre: "Aceitunas verdes o negras", porcion: "8 unidades (30 g)", kcal: 45, prot: 0.4, carb: 1, gras: 4.5, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Excelente opción baja en calorías para sumar sabor y grasas buenas a ensaladas.", visiblePaciente: true },
+
+        // DESAYUNOS Y MERIENDAS
+        { id: "b_d1", cat: "desayuno", nombre: "Tostadas integrales con palta y huevo", porcion: "2 rebanadas + ¼ palta + 2 huevos", kcal: 390, prot: 20, carb: 31, gras: 20, tags: ["Vegetariano", "Alto en Proteína", "Rápido"], desc: "Desayuno completo y súper saciante. Se puede usar pan sin TACC si es necesario.", visiblePaciente: true },
+        { id: "b_d2", cat: "desayuno", nombre: "Bowl de yogur, avena, fruta y semillas", porcion: "1 yogur + 3 cdas avena + 1 fruta + 1 cda semillas", kcal: 340, prot: 19, carb: 48, gras: 8, tags: ["Sin TACC", "Vegetariano", "Rápido", "Pre/Post Entreno"], desc: "Equilibrio ideal de proteína, carbohidrato y fibra. Usar avena certificada para Sin TACC.", visiblePaciente: true },
+        { id: "b_d3", cat: "desayuno", nombre: "Panqueque proteico de avena y banana", porcion: "1 banana + 2 huevos + 40 g avena", kcal: 395, prot: 19, carb: 53, gras: 12, tags: ["Vegetariano", "Pre/Post Entreno", "Rápido"], desc: "Procesar todo y cocinar vuelta y vuelta en sartén antiadherente con canela.", visiblePaciente: true },
+        { id: "b_d4", cat: "desayuno", nombre: "Licuado proteico post-entreno", porcion: "250 ml leche descr. + 1 banana + 3 cdas avena + 1 cda pasta maní", kcal: 390, prot: 17, carb: 56, gras: 11, tags: ["Vegetariano", "Rápido", "Pre/Post Entreno"], desc: "Recuperador rápido y práctico cuando no hay tiempo de sentarse a merendar.", visiblePaciente: true },
+
+        // ALMUERZOS Y CENAS
+        { id: "b_m1", cat: "platos", nombre: "Bowl de pollo, arroz yamaní, palta y vegetales", porcion: "150 g pollo + 120 g arroz + ¼ palta + ½ plato verdes", kcal: 510, prot: 50, carb: 40, gras: 16, tags: ["Sin TACC", "Alto en Proteína", "Pre/Post Entreno"], desc: "Plato modelo completo: proteína magra, energía limpia, fibra y grasa saludable.", visiblePaciente: true },
+        { id: "b_m2", cat: "platos", nombre: "Carne magra al horno con calabaza y ensalada", porcion: "150 g carne + 200 g calabaza + ensalada + 1 cda oliva", kcal: 445, prot: 43, carb: 25, gras: 19, tags: ["Sin TACC", "Alto en Proteína"], desc: "Ideal para descenso de peso por su alto volumen de vegetales y gran saciedad.", visiblePaciente: true },
+        { id: "b_m3", cat: "platos", nombre: "Merluza al horno con papas y brócoli", porcion: "180 g pescado + 150 g papa + brócoli + 1 cda oliva", kcal: 410, prot: 40, carb: 36, gras: 13, tags: ["Sin TACC", "Alto en Proteína"], desc: "Cena liviana y completa. Cocinar todo junto en placa con limón, ajo y perejil.", visiblePaciente: true },
+        { id: "b_m4", cat: "platos", nombre: "Ensalada tibia de lentejas, huevo y palta", porcion: "150 g lentejas + 2 huevos + ¼ palta + tomate/rúcula", kcal: 455, prot: 27, carb: 42, gras: 20, tags: ["Sin TACC", "Vegetariano"], desc: "Opción vegetariana completa con excelente aporte de hierro, fibra y proteína.", visiblePaciente: true },
+        { id: "b_m5", cat: "platos", nombre: "Omelette de espinaca y queso con tostada", porcion: "2 huevos + 2 claras + 50 g queso light + espinaca + 1 pan", kcal: 375, prot: 34, carb: 18, gras: 17, tags: ["Vegetariano", "Alto en Proteína", "Rápido"], desc: "Se prepara en menos de 10 minutos para cenas rápidas sin recurrir a delivery.", visiblePaciente: true },
+        { id: "b_m6", cat: "platos", nombre: "Wok de tofu y vegetales con quinoa", porcion: "150 g tofu + 120 g quinoa + morrón/zucchini + 1 cda oliva", kcal: 435, prot: 24, carb: 38, gras: 20, tags: ["Sin TACC", "Vegetariano"], desc: "Salteado vegetal completo y colorido, apto celíacos y vegetarianos.", visiblePaciente: true },
+
+        // SNACKS / ENTRENO
+        { id: "b_s1", cat: "snacks", nombre: "Tortitas de arroz con queso y tomate", porcion: "2 tortitas + 2 cdas queso untable light + cherry", kcal: 165, prot: 8, carb: 22, gras: 5, tags: ["Sin TACC", "Vegetariano", "Rápido"], desc: "Colación salada liviana para cortar la tarde.", visiblePaciente: true },
+        { id: "b_s2", cat: "snacks", nombre: "Banana con pasta de maní", porcion: "1 banana + 1 cda pasta de maní natural", kcal: 195, prot: 5, carb: 30, gras: 8, tags: ["Sin TACC", "Vegetariano", "Rápido", "Pre/Post Entreno"], desc: "Clásico pre-entreno 45–60 min antes de entrenar fuerza o deporte.", visiblePaciente: true },
+        { id: "b_s3", cat: "snacks", nombre: "Yogur natural con almendras", porcion: "1 yogur natural + 15 g almendras", kcal: 210, prot: 16, carb: 12, gras: 10, tags: ["Sin TACC", "Vegetariano", "Rápido", "Alto en Proteína"], desc: "Alta saciedad para media mañana o media tarde.", visiblePaciente: true }
+    ];
+
+    const stGuia13 = {
+        pacId: null,
+        cat: "TODAS",
+        tag: "TODAS",
+        busq: "",
+        soloFavs: false,
+        verFormAdd: false,
+        verConfigGuia: false,
+        editId: null,
+        contenedorActual: null,
+        modoActual: "profesional"
+    };
+
+    function esc13(s) {
+        return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function escJs13(s) {
+        return esc13(String(s ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
+    }
+    function norm13(s) {
+        return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    }
+    function toast13(msg) {
+        if (typeof mostrarToast === "function") mostrarToast(msg);
+    }
+
+    function obtenerDB13() {
+        if (typeof obtenerDatosConsultorioCDM !== "function") return null;
+        const db = obtenerDatosConsultorioCDM();
+        if (!db.configNutricion || typeof db.configNutricion !== "object") db.configNutricion = {};
+
+        // Metadatos editables de la guía
+        if (!db.configNutricion.guiaComidasMeta || typeof db.configNutricion.guiaComidasMeta !== "object") {
+            db.configNutricion.guiaComidasMeta = {
+                titulo: "Guía de Comidas y Alimentos Recomendados",
+                subtitulo: "Opciones recomendadas con porción y macros para armar y variar tus comidas."
+            };
+        }
+
+        // Categorías editables por comercio
+        if (!Array.isArray(db.configNutricion.categoriasComidas) || db.configNutricion.categoriasComidas.length === 0) {
+            db.configNutricion.categoriasComidas = CATS_BASE_13.map(c => ({ ...c }));
+        }
+
+        // Catálogo unificado 100% editable (base + previas custom)
+        if (!Array.isArray(db.configNutricion.catalogoComidas)) {
+            const ocultas = new Set(db.configNutricion.comidasOcultas || []);
+            const prevCustom = Array.isArray(db.configNutricion.comidasCustom) ? db.configNutricion.comidasCustom : [];
+            const baseCopia = COMIDAS_BASE_13.map(b => ({
+                ...b,
+                tags: [...b.tags],
+                visiblePaciente: !ocultas.has(b.id)
+            }));
+            const customCopia = prevCustom.map(c => ({
+                ...c,
+                tags: Array.isArray(c.tags) ? [...c.tags] : [],
+                visiblePaciente: c.visiblePaciente !== false,
+                esPropia: true
+            }));
+            db.configNutricion.catalogoComidas = [...customCopia, ...baseCopia];
+        }
+
+        return db;
+    }
+
+    function obtenerFavsLocal13() {
+        try {
+            const arr = JSON.parse(localStorage.getItem("cdm_comidas_favs_v1") || "[]");
+            return new Set(Array.isArray(arr) ? arr : []);
+        } catch { return new Set(); }
+    }
+
+    function guardarFavsLocal13(setFavs) {
+        try { localStorage.setItem("cdm_comidas_favs_v1", JSON.stringify(Array.from(setFavs))); } catch {}
+    }
+
+    function inyectarCSSGuiaComidas13() {
+        if (document.getElementById("cdmCssGuiaComidas13")) return;
+        const st = document.createElement("style");
+        st.id = "cdmCssGuiaComidas13";
+        st.textContent = `
+            /* === NAVEGACIÓN CLÍNICA MODERNA: 4 GRUPOS + SUB-BARRA (PC Y MÓVIL) === */
+            #modalSuiteClinicaProCDM .clin-tabs.has-pro-nav13 {
+                display: none !important;
+            }
+            .clin-pronav13 {
+                display: flex;
+                flex-direction: column;
+                gap: 0.45rem;
+                margin-bottom: 0.85rem;
+            }
+            .clin-pronav13-main {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 5px;
+                padding: 5px;
+                background: var(--surface-subtle, #f1f5f9);
+                border: 1.5px solid var(--line, #e2e8f0);
+                border-radius: 15px;
+            }
+            .clin-pronav13-main.cols-flat {
+                grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            }
+            .clin-pronav13-mbtn {
+                border: none;
+                background: transparent;
+                color: var(--ink-600, #475569);
+                border-radius: 11px;
+                padding: 0.54rem 0.6rem;
+                font-size: 0.8rem;
+                font-weight: 800;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.42rem;
+                transition: all 0.16s ease;
+                white-space: nowrap;
+                min-width: 0;
+            }
+            .clin-pronav13-mbtn i {
+                font-size: 1.05rem;
+                line-height: 1;
+                flex-shrink: 0;
+            }
+            .clin-pronav13-mbtn:hover:not(.active) {
+                background: rgba(15, 23, 42, 0.05);
+                color: var(--ink-900, #0f172a);
+            }
+            .clin-pronav13-mbtn.active {
+                background: var(--cons-p, #16a34a);
+                color: var(--cons-on-p, #ffffff);
+                box-shadow: 0 5px 14px -4px rgba(15, 23, 42, 0.32);
+            }
+            .clin-pronav13-mbtn .lbl-short { display: none; }
+
+            .clin-pronav13-sub {
+                display: flex;
+                align-items: center;
+                gap: 0.35rem;
+                flex-wrap: wrap;
+                padding: 0.15rem 0.2rem 0.55rem;
+                border-bottom: 1.5px solid var(--line, #e2e8f0);
+            }
+            .clin-pronav13-sbtn {
+                border: 1.5px solid transparent;
+                background: transparent;
+                color: var(--ink-600, #475569);
+                border-radius: 999px;
+                padding: 0.34rem 0.78rem;
+                font-size: 0.76rem;
+                font-weight: 700;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.36rem;
+                transition: all 0.15s ease;
+            }
+            .clin-pronav13-sbtn i { font-size: 0.92rem; line-height: 1; }
+            .clin-pronav13-sbtn:hover:not(.active) {
+                background: var(--surface-subtle, #f1f5f9);
+                color: var(--ink-900, #0f172a);
+            }
+            .clin-pronav13-sbtn.active {
+                background: var(--surface-solid, #ffffff);
+                border-color: var(--cons-p, #16a34a);
+                color: var(--cons-p, #16a34a);
+                font-weight: 800;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+            }
+            .clin-pronav13-cnt {
+                font-size: 0.66rem;
+                font-weight: 800;
+                padding: 1px 6px;
+                border-radius: 999px;
+                background: var(--surface-subtle, #e2e8f0);
+                color: var(--ink-700, #334155);
+                line-height: 1.3;
+            }
+            .clin-pronav13-sbtn.active .clin-pronav13-cnt {
+                background: var(--cons-p, #16a34a);
+                color: var(--cons-on-p, #ffffff);
+            }
+            .clin-pronav13-mbtn.active .clin-pronav13-cnt {
+                background: rgba(255, 255, 255, 0.22);
+                color: var(--cons-on-p, #ffffff);
+            }
+
+            @media (max-width: 720px) {
+                .clin-pronav13-main { gap: 3px; padding: 4px; border-radius: 13px; }
+                .clin-pronav13-main.cols-flat {
+                    grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+                }
+                .clin-pronav13-mbtn {
+                    flex-direction: column;
+                    gap: 3px;
+                    padding: 0.45rem 0.2rem;
+                    font-size: 0.66rem;
+                    line-height: 1.1;
+                    border-radius: 9px;
+                }
+                .clin-pronav13-mbtn i { font-size: 1.12rem; }
+                .clin-pronav13-mbtn .lbl-full { display: none; }
+                .clin-pronav13-mbtn .lbl-short {
+                    display: block;
+                    max-width: 100%;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .clin-pronav13-sub {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 0.35rem;
+                    padding: 0.1rem 0 0.5rem;
+                }
+                .clin-pronav13-sbtn {
+                    width: 100%;
+                    padding: 0.42rem 0.45rem;
+                    font-size: 0.73rem;
+                    border-radius: 10px;
+                    background: var(--surface-subtle, #f8fafc);
+                    border-color: var(--line, #e2e8f0);
+                }
+            }
+
+            /* === ESTILOS GUÍA DE COMIDAS 100% EDITABLE === */
+            .gc13-wrap { display: flex; flex-direction: column; gap: 0.75rem; }
+            .gc13-cats { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+            .gc13-cat-btn {
+                border: 1.5px solid var(--line-strong, #cbd5e1);
+                background: var(--surface-solid, #ffffff);
+                color: var(--ink-700, #334155);
+                border-radius: 999px; padding: 0.32rem 0.72rem;
+                font-size: 0.74rem; font-weight: 800; cursor: pointer;
+                transition: all 0.14s ease;
+            }
+            .gc13-cat-btn.active { background: #16a34a; border-color: #16a34a; color: #ffffff; box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25); }
+            .gc13-tools { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
+            .gc13-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+                gap: 0.75rem;
+            }
+            .gc13-card {
+                background: var(--surface-solid, #ffffff);
+                border: 1.5px solid var(--line, #e2e8f0);
+                border-top: 4px solid #16a34a;
+                border-radius: 15px; padding: 0.8rem 0.9rem;
+                display: flex; flex-direction: column; gap: 0.48rem;
+                transition: transform 0.16s ease, box-shadow 0.16s ease;
+            }
+            .gc13-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.18); }
+            .gc13-card.is-hidden-pac { opacity: 0.6; border-style: dashed; }
+            .gc13-macros-row {
+                display: flex; gap: 0.32rem; flex-wrap: wrap; align-items: center;
+                font-size: 0.71rem; font-weight: 800;
+            }
+            .gc13-m-pill { padding: 2px 7px; border-radius: 7px; display: inline-flex; align-items: center; gap: 3px; }
+            .gc13-m-kcal { background: var(--surface-subtle, #f1f5f9); color: var(--ink-800, #1e293b); border: 1px solid var(--line, #e2e8f0); }
+            .gc13-m-p { background: rgba(2, 132, 199, 0.12); color: #0369a1; }
+            .gc13-m-c { background: rgba(22, 163, 74, 0.12); color: #15803d; }
+            .gc13-m-g { background: rgba(245, 158, 11, 0.15); color: #b45309; }
+            body[data-theme="dark"] .gc13-m-p { color: #38bdf8; }
+            body[data-theme="dark"] .gc13-m-c { color: #4ade80; }
+            body[data-theme="dark"] .gc13-m-g { color: #fbbf24; }
+            .gc13-tags { display: flex; gap: 0.28rem; flex-wrap: wrap; }
+            .gc13-tag {
+                font-size: 0.64rem; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+                background: var(--surface-subtle, #f1f5f9); color: var(--ink-500, #64748b);
+                border: 1px solid var(--line, #e2e8f0);
+            }
+            .gc13-card-foot {
+                margin-top: auto; padding-top: 0.5rem; border-top: 1px solid var(--line, #e2e8f0);
+                display: flex; gap: 0.32rem; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            }
+            .gc13-add-box {
+                background: rgba(22, 163, 74, 0.07);
+                border: 1.5px solid rgba(22, 163, 74, 0.35);
+                border-radius: 15px; padding: 0.85rem;
+            }
+            .gc13-cfg-box {
+                background: rgba(2, 132, 199, 0.06);
+                border: 1.5px solid rgba(2, 132, 199, 0.32);
+                border-radius: 15px; padding: 0.85rem;
+            }
+            .gc13-cat-edit-row {
+                display: flex; gap: 0.4rem; align-items: center; margin-bottom: 0.4rem;
+            }
+            .gc13-tag-chk {
+                display: inline-flex; align-items: center; gap: 0.3rem;
+                background: var(--surface-solid, #ffffff); border: 1px solid var(--line-strong, #cbd5e1);
+                border-radius: 999px; padding: 0.22rem 0.6rem; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+            }
+            .gc13-tag-chk input { width: 14px; height: 14px; min-height: auto !important; accent-color: #16a34a; }
+        `;
+        document.head.appendChild(st);
+    }
+
+    // =====================================================================
+    // RENDER PRINCIPAL REUTILIZABLE (MODO "profesional" Y MODO "paciente")
+    // =====================================================================
+    window.renderizarGuiaComidasNutricionCDM = function (contenedor, opts = {}) {
+        if (!contenedor) return;
+        inyectarCSSGuiaComidas13();
+
+        const modo = opts.modo === "paciente" ? "paciente" : "profesional";
+        const esPro = modo === "profesional";
+        const pacienteId = opts.pacienteId ?? stGuia13.pacId ?? null;
+        stGuia13.contenedorActual = contenedor;
+        stGuia13.modoActual = modo;
+        if (pacienteId !== null) stGuia13.pacId = Number(pacienteId);
+
+        const db = obtenerDB13();
+        const meta = db?.configNutricion?.guiaComidasMeta || { titulo: "Guía de Comidas", subtitulo: "" };
+        const cats = db?.configNutricion?.categoriasComidas || CATS_BASE_13;
+        const todas = db?.configNutricion?.catalogoComidas || [];
+        const favs = obtenerFavsLocal13();
+        const q = norm13(stGuia13.busq);
+
+        if (stGuia13.cat !== "TODAS" && !cats.some(c => c.key === stGuia13.cat)) {
+            stGuia13.cat = "TODAS";
+        }
+
+        const visibles = todas.filter(item => {
+            if (!esPro && item.visiblePaciente === false) return false;
+            if (stGuia13.cat !== "TODAS" && item.cat !== stGuia13.cat) return false;
+            if (stGuia13.tag !== "TODAS" && !(item.tags || []).includes(stGuia13.tag)) return false;
+            if (!esPro && stGuia13.soloFavs && !favs.has(item.id)) return false;
+            if (q && !norm13(`${item.nombre} ${item.desc} ${item.porcion} ${(item.tags || []).join(" ")}`).includes(q)) return false;
+            return true;
+        });
+
+        const itemEdit = stGuia13.editId ? todas.find(x => x.id === stGuia13.editId) : null;
+        const catColor = (k) => (cats.find(c => c.key === k)?.color || "#16a34a");
+        const catLabel = (k) => (cats.find(c => c.key === k)?.label || k);
+
+        contenedor.innerHTML = `
+            <div class="gc13-wrap">
+                <div class="clin-box" style="margin-bottom:0;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.55rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+                        <div>
+                            <strong style="font-size:0.94rem;">🍽️ ${esc13(meta.titulo)} (${visibles.length})</strong>
+                            <small style="display:block; color:var(--ink-500); font-size:0.74rem;">
+                                ${esc13(meta.subtitulo || (esPro ? "Editá cualquier alimento, categoría o sumá tus propias recetas." : "Ideas recomendadas por tu profesional."))}
+                            </small>
+                        </div>
+                        <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                            ${esPro ? `
+                                <button type="button" class="btn btn-ok btn-sm" onclick="gc13ToggleFormAdd()">
+                                    ${stGuia13.verFormAdd ? "✕ Cerrar" : "➕ Agregar Comida"}
+                                </button>
+                                <button type="button" class="btn ${stGuia13.verConfigGuia ? "btn-primary" : "btn-ghost"} btn-sm" onclick="gc13ToggleConfigGuia()">
+                                    ⚙️ Personalizar Guía
+                                </button>
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="gc13ImprimirGuiaA4()">🖨️ PDF</button>
+                                ${pacienteId ? `<button type="button" class="btn btn-whatsapp btn-sm" onclick="gc13EnviarGuiaCompletaWA()">📲 WA</button>` : ""}
+                            ` : `
+                                <button type="button" class="btn ${stGuia13.soloFavs ? "btn-primary" : "btn-ghost"} btn-sm" onclick="gc13ToggleSoloFavs()">
+                                    ⭐ ${stGuia13.soloFavs ? "Viendo Favoritas" : `Favoritas (${favs.size})`}
+                                </button>
+                            `}
+                        </div>
+                    </div>
+
+                    <!-- PANEL PERSONALIZAR TÍTULO Y CATEGORÍAS DE LA GUÍA -->
+                    ${esPro && stGuia13.verConfigGuia ? `
+                        <div class="gc13-cfg-box" style="margin-bottom:0.75rem;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.6rem;">
+                                <strong style="font-size:0.84rem; color:#0369a1;">⚙️ Personalizar Título y Categorías de tu Guía</strong>
+                                <button type="button" class="btn btn-ghost btn-sm" style="font-size:0.72rem;" onclick="gc13RestaurarEjemplosBase()">↺ Restaurar ejemplos base</button>
+                            </div>
+                            <form onsubmit="gc13GuardarConfigGuia(event)">
+                                <div class="grid-2" style="margin-bottom:0.6rem;">
+                                    <div class="field"><label>Título de tu Guía *</label><input type="text" id="gcMetaTit13" required value="${esc13(meta.titulo)}"></div>
+                                    <div class="field"><label>Descripción / Subtítulo</label><input type="text" id="gcMetaSub13" value="${esc13(meta.subtitulo || "")}"></div>
+                                </div>
+
+                                <small style="display:block; font-size:0.71rem; font-weight:800; color:var(--ink-600); margin-bottom:0.4rem;">CATEGORÍAS QUE OFRECÉS (podés cambiar los nombres, colores o agregar nuevas):</small>
+                                <div id="gcCatsEditorList13" style="margin-bottom:0.55rem;">
+                                    ${cats.map(c => `
+                                        <div class="gc13-cat-edit-row" data-cat-key="${esc13(c.key)}">
+                                            <input type="color" class="gc13-cat-col" value="${esc13(c.color || "#16a34a")}" style="width:38px; height:34px; padding:2px; cursor:pointer; flex-shrink:0;">
+                                            <input type="text" class="gc13-cat-lbl" value="${esc13(c.label)}" required style="flex:1; min-height:34px; font-size:0.8rem;">
+                                            ${cats.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" style="min-height:34px; padding:0 8px;" onclick="gc13EliminarCategoria('${escJs13(c.key)}')" title="Quitar categoría">✕</button>` : ""}
+                                        </div>
+                                    `).join("")}
+                                </div>
+
+                                <div style="display:flex; gap:0.4rem; margin-bottom:0.65rem; flex-wrap:wrap;">
+                                    <input type="text" id="gcNuevaCatNom13" placeholder="Nueva categoría (ej: 🌾 Sin TACC / 🥗 Viandas)..." style="flex:1; min-width:190px; min-height:34px; font-size:0.8rem;">
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="gc13AgregarCategoria()">+ Sumar categoría</button>
+                                </div>
+
+                                <div style="display:flex; justify-content:flex-end; gap:0.4rem;">
+                                    <button type="button" class="btn btn-ghost btn-sm" onclick="gc13ToggleConfigGuia()">Cancelar</button>
+                                    <button type="submit" class="btn btn-primary btn-sm">💾 Guardar Personalización</button>
+                                </div>
+                            </form>
+                        </div>
+                    ` : ""}
+
+                    <!-- FORMULARIO AGREGAR / EDITAR CUALQUIER COMIDA -->
+                    ${esPro && stGuia13.verFormAdd ? `
+                        <form id="gcFormEditComida13" class="gc13-add-box" style="margin-bottom:0.75rem;" onsubmit="gc13GuardarComida(event)">
+                            <strong style="display:block; font-size:0.84rem; color:#15803d; margin-bottom:0.55rem;">
+                                ${itemEdit ? `✏️ Editando: ${esc13(itemEdit.nombre)}` : "✨ Nueva Comida o Alimento (se guarda para tu consultorio y tus pacientes)"}
+                            </strong>
+                            <div class="grid-3" style="margin-bottom:0.55rem;">
+                                <div class="field"><label>Nombre *</label><input type="text" id="gcNom13" required value="${esc13(itemEdit?.nombre || "")}" placeholder="Ej: Tarta de calabaza y ricota"></div>
+                                <div class="field"><label>Categoría *</label>
+                                    <select id="gcCat13">
+                                        ${cats.map(c => `<option value="${esc13(c.key)}" ${(itemEdit?.cat || cats[0]?.key) === c.key ? "selected" : ""}>${esc13(c.label)}</option>`).join("")}
+                                    </select>
+                                </div>
+                                <div class="field"><label>Porción de referencia *</label><input type="text" id="gcPor13" required value="${esc13(itemEdit?.porcion || "")}" placeholder="Ej: 1 porción / 150 g cocidos"></div>
+                            </div>
+
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:0.5rem; margin-bottom:0.55rem;">
+                                <div class="field"><label>Proteínas (g)</label><input type="number" step="0.5" min="0" id="gcProt13" value="${itemEdit?.prot ?? ""}" placeholder="Ej: 28" oninput="gc13AutoKcal()"></div>
+                                <div class="field"><label>Carbos (g)</label><input type="number" step="0.5" min="0" id="gcCarb13" value="${itemEdit?.carb ?? ""}" placeholder="Ej: 35" oninput="gc13AutoKcal()"></div>
+                                <div class="field"><label>Grasas (g)</label><input type="number" step="0.5" min="0" id="gcGras13" value="${itemEdit?.gras ?? ""}" placeholder="Ej: 12" oninput="gc13AutoKcal()"></div>
+                                <div class="field"><label>Kcal (auto o manual)</label><input type="number" min="0" id="gcKcal13" value="${itemEdit?.kcal ?? ""}" placeholder="Auto"></div>
+                            </div>
+
+                            <div class="field" style="margin-bottom:0.55rem;">
+                                <label>Preparación / Tip del profesional</label>
+                                <input type="text" id="gcDesc13" value="${esc13(itemEdit?.desc || "")}" placeholder="Ej: Combinar con ensalada verde o 1 cda de semillas...">
+                            </div>
+
+                            <div style="display:flex; gap:0.35rem; flex-wrap:wrap; align-items:center; margin-bottom:0.6rem;">
+                                <small style="font-size:0.71rem; font-weight:800; color:var(--ink-600);">Etiquetas:</small>
+                                ${TAGS_COMIDAS_13.map(tg => `
+                                    <label class="gc13-tag-chk">
+                                        <input type="checkbox" class="gc13-tag-inp" value="${esc13(tg)}" ${(itemEdit?.tags || []).includes(tg) ? "checked" : ""}>
+                                        <span>${tg}</span>
+                                    </label>
+                                `).join("")}
+                            </div>
+
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                                <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.78rem; font-weight:700; cursor:pointer;">
+                                    <input type="checkbox" id="gcVisPac13" ${itemEdit ? (itemEdit.visiblePaciente !== false ? "checked" : "") : "checked"} style="width:16px; height:16px; min-height:auto;">
+                                    👁️ Visible también para los usuarios / pacientes
+                                </label>
+                                <div style="display:flex; gap:0.4rem;">
+                                    <button type="button" class="btn btn-ghost btn-sm" onclick="gc13ToggleFormAdd(true)">Cancelar</button>
+                                    <button type="submit" class="btn btn-ok btn-sm">💾 ${itemEdit ? "Guardar Cambios" : "Guardar Comida"}</button>
+                                </div>
+                            </div>
+                        </form>
+                    ` : ""}
+
+                    <!-- FILTROS POR CATEGORÍA -->
+                    <div class="gc13-cats" style="margin-bottom:0.55rem;">
+                        <button type="button" class="gc13-cat-btn ${stGuia13.cat === "TODAS" ? "active" : ""}" onclick="gc13SetFiltro('cat','TODAS')">🍽️ Todas</button>
+                        ${cats.map(c => `
+                            <button type="button" class="gc13-cat-btn ${stGuia13.cat === c.key ? "active" : ""}"
+                                style="${stGuia13.cat === c.key ? `background:${c.color}; border-color:${c.color};` : ""}"
+                                onclick="gc13SetFiltro('cat','${escJs13(c.key)}')">${esc13(c.label)}</button>
+                        `).join("")}
+                    </div>
+
+                    <!-- BUSCADOR Y FILTRO DE ETIQUETAS -->
+                    <div class="gc13-tools">
+                        <input type="text" id="gcBusqInp13" value="${esc13(stGuia13.busq)}" placeholder="🔍 Buscar alimento, comida o ingrediente..."
+                            style="flex:1; min-width:190px; min-height:35px; font-size:0.8rem;"
+                            oninput="gc13SetFiltro('busq', this.value, true)">
+                        <select style="width:auto; min-height:35px; font-size:0.78rem;" onchange="gc13SetFiltro('tag', this.value)">
+                            <option value="TODAS">🏷️ Todas las etiquetas</option>
+                            ${TAGS_COMIDAS_13.map(t => `<option value="${esc13(t)}" ${stGuia13.tag === t ? "selected" : ""}>${t}</option>`).join("")}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- GRILLA DE COMIDAS (TODAS EDITABLES) -->
+                ${visibles.length === 0 ? `
+                    <div class="empty-box" style="padding:1.4rem;">No se encontraron comidas con ese filtro.</div>
+                ` : `
+                    <div class="gc13-grid">
+                        ${visibles.map(it => {
+                            const col = catColor(it.cat);
+                            const oculta = it.visiblePaciente === false;
+                            const esFav = favs.has(it.id);
+                            return `
+                                <div class="gc13-card ${oculta ? "is-hidden-pac" : ""}" style="border-top-color:${col};">
+                                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.4rem;">
+                                        <div>
+                                            <div style="display:flex; gap:0.3rem; flex-wrap:wrap; margin-bottom:2px;">
+                                                <span style="font-size:0.65rem; font-weight:800; color:${col};">${esc13(catLabel(it.cat))}</span>
+                                                ${it.esPropia ? `<span class="badge badge-ok" style="font-size:0.6rem; padding:1px 6px;">⭐ ${esPro ? "Personalizada" : "De tu nutri"}</span>` : ""}
+                                                ${esPro && oculta ? `<span class="badge badge-warn" style="font-size:0.6rem; padding:1px 6px;">🙈 Oculta a pacientes</span>` : ""}
+                                            </div>
+                                            <strong style="font-size:0.9rem; color:var(--ink-900); line-height:1.25; display:block;">${esc13(it.nombre)}</strong>
+                                            <small style="color:var(--ink-500); font-size:0.73rem;">⚖️ ${esc13(it.porcion)}</small>
+                                        </div>
+                                        ${!esPro ? `
+                                            <button type="button" class="btn btn-ghost btn-sm" style="min-height:28px; padding:0 7px; font-size:0.9rem;"
+                                                onclick="gc13ToggleFav('${escJs13(it.id)}')" title="Guardar en favoritas">
+                                                ${esFav ? "⭐" : "☆"}
+                                            </button>
+                                        ` : ""}
+                                    </div>
+
+                                    <div class="gc13-macros-row">
+                                        <span class="gc13-m-pill gc13-m-kcal">🔥 ${Math.round(Number(it.kcal) || 0)} kcal</span>
+                                        <span class="gc13-m-pill gc13-m-p">P: ${it.prot ?? 0}g</span>
+                                        <span class="gc13-m-pill gc13-m-c">C: ${it.carb ?? 0}g</span>
+                                        <span class="gc13-m-pill gc13-m-g">G: ${it.gras ?? 0}g</span>
+                                    </div>
+
+                                    ${it.desc ? `<div style="font-size:0.75rem; color:var(--ink-600); line-height:1.4;">${esc13(it.desc)}</div>` : ""}
+
+                                    ${(it.tags || []).length ? `
+                                        <div class="gc13-tags">
+                                            ${it.tags.map(tg => `<span class="gc13-tag">${esc13(tg)}</span>`).join("")}
+                                        </div>
+                                    ` : ""}
+
+                                    ${esPro ? `
+                                        <div class="gc13-card-foot">
+                                            ${pacienteId ? `
+                                                <div style="display:flex; gap:0.25rem; align-items:center; flex:1; min-width:155px;">
+                                                    <select id="gcSlot_${esc13(it.id)}" style="min-height:27px; font-size:0.7rem; padding:1px 5px; flex:1;">
+                                                        <option value="desayuno" ${it.cat === "desayuno" ? "selected" : ""}>Desayuno</option>
+                                                        <option value="colacionAM" ${it.cat === "snacks" ? "selected" : ""}>Colación AM</option>
+                                                        <option value="almuerzo" ${it.cat !== "desayuno" && it.cat !== "snacks" ? "selected" : ""}>Almuerzo</option>
+                                                        <option value="merienda">Merienda</option>
+                                                        <option value="cena">Cena</option>
+                                                    </select>
+                                                    <button type="button" class="btn btn-ok btn-sm" style="min-height:27px; font-size:0.7rem; padding:0 8px;" onclick="gc13PasarAlPlan('${escJs13(it.id)}')">+ Plan</button>
+                                                </div>
+                                            ` : `<span></span>`}
+                                            <div style="display:flex; gap:0.25rem;">
+                                                <button type="button" class="btn btn-whatsapp btn-sm" style="min-height:27px; padding:0 7px; font-size:0.7rem;" onclick="gc13EnviarUnaWA('${escJs13(it.id)}')" title="Enviar por WhatsApp">WA</button>
+                                                <button type="button" class="btn btn-ghost btn-sm" style="min-height:27px; padding:0 6px; font-size:0.72rem;" onclick="gc13EditarComida('${escJs13(it.id)}')" title="Editar nombre, porción, macros o tip">✏️</button>
+                                                <button type="button" class="btn btn-ghost btn-sm" style="min-height:27px; padding:0 6px; font-size:0.72rem;" onclick="gc13ToggleVisiblePac('${escJs13(it.id)}')" title="${oculta ? "Mostrar a pacientes" : "Ocultar a pacientes"}">${oculta ? "👁️" : "🙈"}</button>
+                                                <button type="button" class="btn btn-danger btn-sm" style="min-height:27px; padding:0 6px; font-size:0.72rem;" onclick="gc13EliminarComida('${escJs13(it.id)}')" title="Eliminar">🗑️</button>
+                                            </div>
+                                        </div>
+                                    ` : ""}
+                                </div>
+                            `;
+                        }).join("")}
+                    </div>
+                `}
+            </div>
+        `;
+    };
+
+    function refrescarGuiaActual13(mantenerFocoBusq = false) {
+        if (!stGuia13.contenedorActual) return;
+        const pos = mantenerFocoBusq ? document.getElementById("gcBusqInp13")?.selectionStart : null;
+        window.renderizarGuiaComidasNutricionCDM(stGuia13.contenedorActual, {
+            modo: stGuia13.modoActual,
+            pacienteId: stGuia13.pacId
+        });
+        if (mantenerFocoBusq) {
+            const inp = document.getElementById("gcBusqInp13");
+            if (inp) { inp.focus(); if (typeof pos === "number") inp.setSelectionRange(pos, pos); }
+        }
+    }
+
+    // --- ACCIONES DE PERSONALIZACIÓN Y EDICIÓN ---
+    window.gc13SetFiltro = function (campo, val, mantenerFoco = false) {
+        stGuia13[campo] = val;
+        refrescarGuiaActual13(mantenerFoco);
+    };
+
+    window.gc13ToggleFormAdd = function (forzarCerrar = false) {
+        if (forzarCerrar) { stGuia13.verFormAdd = false; stGuia13.editId = null; }
+        else { stGuia13.verFormAdd = !stGuia13.verFormAdd; if (!stGuia13.verFormAdd) stGuia13.editId = null; }
+        if (stGuia13.verFormAdd) stGuia13.verConfigGuia = false;
+        refrescarGuiaActual13();
+    };
+
+    window.gc13ToggleConfigGuia = function () {
+        stGuia13.verConfigGuia = !stGuia13.verConfigGuia;
+        if (stGuia13.verConfigGuia) { stGuia13.verFormAdd = false; stGuia13.editId = null; }
+        refrescarGuiaActual13();
+    };
+
+    window.gc13GuardarConfigGuia = function (e) {
+        e.preventDefault();
+        const db = obtenerDB13();
+        if (!db) return;
+
+        db.configNutricion.guiaComidasMeta = {
+            titulo: (document.getElementById("gcMetaTit13")?.value || "").trim() || "Guía de Comidas y Alimentos Recomendados",
+            subtitulo: (document.getElementById("gcMetaSub13")?.value || "").trim()
+        };
+
+        const nuevasCats = [];
+        document.querySelectorAll("#gcCatsEditorList13 .gc13-cat-edit-row").forEach(row => {
+            const key = row.dataset.catKey;
+            const label = (row.querySelector(".gc13-cat-lbl")?.value || "").trim();
+            const color = row.querySelector(".gc13-cat-col")?.value || "#16a34a";
+            if (key && label) nuevasCats.push({ key, label, color });
+        });
+        if (nuevasCats.length) db.configNutricion.categoriasComidas = nuevasCats;
+
+        guardarDatosConsultorioCDM(db);
+        stGuia13.verConfigGuia = false;
+        toast13("⚙️ Título y categorías de tu guía guardados.");
+        refrescarGuiaActual13();
+    };
+
+    window.gc13AgregarCategoria = function () {
+        const inp = document.getElementById("gcNuevaCatNom13");
+        const label = (inp?.value || "").trim();
+        if (!label) { toast13("⚠️ Escribí un nombre para la nueva categoría."); return; }
+        const db = obtenerDB13();
+        if (!db) return;
+        const key = "cat_" + Date.now();
+        db.configNutricion.categoriasComidas.push({ key, label, color: "#0284c7" });
+        guardarDatosConsultorioCDM(db);
+        toast13(`✅ Categoría "${label}" agregada.`);
+        refrescarGuiaActual13();
+    };
+
+    window.gc13EliminarCategoria = function (key) {
+        const db = obtenerDB13();
+        if (!db) return;
+        const cats = db.configNutricion.categoriasComidas;
+        if (cats.length <= 1) return;
+        if (!confirm("🗑️ ¿Quitar esta categoría? Las comidas que estaban ahí pasarán a la primera categoría.")) return;
+        db.configNutricion.categoriasComidas = cats.filter(c => c.key !== key);
+        const fallbackKey = db.configNutricion.categoriasComidas[0].key;
+        db.configNutricion.catalogoComidas.forEach(it => { if (it.cat === key) it.cat = fallbackKey; });
+        guardarDatosConsultorioCDM(db);
+        refrescarGuiaActual13();
+    };
+
+    window.gc13RestaurarEjemplosBase = function () {
+        if (!confirm("↺ ¿Volver a agregar los alimentos de ejemplo que hayas borrado? (Tus comidas propias NO se borran)")) return;
+        const db = obtenerDB13();
+        if (!db) return;
+        const existentes = new Set(db.configNutricion.catalogoComidas.map(x => x.id));
+        COMIDAS_BASE_13.forEach(b => {
+            if (!existentes.has(b.id)) {
+                db.configNutricion.catalogoComidas.push({ ...b, tags: [...b.tags], visiblePaciente: true });
+            }
+        });
+        const catKeys = new Set(db.configNutricion.categoriasComidas.map(c => c.key));
+        CATS_BASE_13.forEach(c => { if (!catKeys.has(c.key)) db.configNutricion.categoriasComidas.push({ ...c }); });
+        guardarDatosConsultorioCDM(db);
+        toast13("↺ Ejemplos base restaurados.");
+        refrescarGuiaActual13();
+    };
+
+    window.gc13AutoKcal = function () {
+        const p = parseFloat(document.getElementById("gcProt13")?.value) || 0;
+        const c = parseFloat(document.getElementById("gcCarb13")?.value) || 0;
+        const g = parseFloat(document.getElementById("gcGras13")?.value) || 0;
+        const kEl = document.getElementById("gcKcal13");
+        if (kEl && (p > 0 || c > 0 || g > 0)) {
+            kEl.value = Math.round(p * 4 + c * 4 + g * 9);
+        }
+    };
+
+    window.gc13GuardarComida = function (e) {
+        e.preventDefault();
+        const db = obtenerDB13();
+        if (!db) return;
+
+        const nombre = (document.getElementById("gcNom13")?.value || "").trim();
+        const cat = document.getElementById("gcCat13")?.value || db.configNutricion.categoriasComidas[0]?.key || "platos";
+        const porcion = (document.getElementById("gcPor13")?.value || "").trim();
+        const prot = parseFloat(document.getElementById("gcProt13")?.value) || 0;
+        const carb = parseFloat(document.getElementById("gcCarb13")?.value) || 0;
+        const gras = parseFloat(document.getElementById("gcGras13")?.value) || 0;
+        const kcalRaw = parseFloat(document.getElementById("gcKcal13")?.value);
+        const kcal = !isNaN(kcalRaw) && kcalRaw > 0 ? Math.round(kcalRaw) : Math.round(prot * 4 + carb * 4 + gras * 9);
+        const desc = (document.getElementById("gcDesc13")?.value || "").trim();
+        const visiblePaciente = Boolean(document.getElementById("gcVisPac13")?.checked);
+        const tags = Array.from(document.querySelectorAll(".gc13-tag-inp:checked")).map(x => x.value);
+
+        if (!nombre) return;
+
+        const obj = {
+            id: stGuia13.editId || `com_${Date.now()}`,
+            cat, nombre, porcion, kcal, prot, carb, gras, tags, desc, visiblePaciente,
+            esPropia: true
+        };
+
+        if (stGuia13.editId) {
+            const idx = db.configNutricion.catalogoComidas.findIndex(x => x.id === stGuia13.editId);
+            if (idx >= 0) db.configNutricion.catalogoComidas[idx] = obj;
+        } else {
+            db.configNutricion.catalogoComidas.unshift(obj);
+        }
+
+        guardarDatosConsultorioCDM(db);
+        stGuia13.verFormAdd = false;
+        stGuia13.editId = null;
+        toast13(`🍽️ "${nombre}" guardada en tu guía.`);
+        refrescarGuiaActual13();
+    };
+
+    window.gc13EditarComida = function (id) {
+        stGuia13.editId = id;
+        stGuia13.verFormAdd = true;
+        stGuia13.verConfigGuia = false;
+        refrescarGuiaActual13();
+        setTimeout(() => document.getElementById("gcFormEditComida13")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 40);
+    };
+
+    window.gc13EliminarComida = function (id) {
+        if (!confirm("🗑️ ¿Eliminar esta comida de tu guía?")) return;
+        const db = obtenerDB13();
+        if (!db) return;
+        db.configNutricion.catalogoComidas = db.configNutricion.catalogoComidas.filter(x => x.id !== id);
+        if (stGuia13.editId === id) { stGuia13.editId = null; stGuia13.verFormAdd = false; }
+        guardarDatosConsultorioCDM(db);
+        toast13("🗑️ Comida eliminada.");
+        refrescarGuiaActual13();
+    };
+
+    window.gc13ToggleVisiblePac = function (id) {
+        const db = obtenerDB13();
+        if (!db) return;
+        const item = db.configNutricion.catalogoComidas.find(x => x.id === id);
+        if (!item) return;
+        item.visiblePaciente = item.visiblePaciente === false;
+        guardarDatosConsultorioCDM(db);
+        toast13(item.visiblePaciente ? "👁️ Visible para pacientes." : "🙈 Oculta para pacientes.");
+        refrescarGuiaActual13();
+    };
+
+    window.gc13ToggleFav = function (id) {
+        const set = obtenerFavsLocal13();
+        if (set.has(id)) set.delete(id);
+        else set.add(id);
+        guardarFavsLocal13(set);
+        refrescarGuiaActual13();
+    };
+
+    window.gc13ToggleSoloFavs = function () {
+        stGuia13.soloFavs = !stGuia13.soloFavs;
+        refrescarGuiaActual13();
+    };
+
+    window.gc13PasarAlPlan = function (idComida) {
+        const db = obtenerDB13();
+        const p = db?.pacientes?.find(x => Number(x.id) === Number(stGuia13.pacId));
+        if (!p) return;
+        const item = db.configNutricion.catalogoComidas.find(x => x.id === idComida);
+        if (!item) return;
+
+        const slot = document.getElementById(`gcSlot_${idComida}`)?.value || "almuerzo";
+        if (!p.planNutri || typeof p.planNutri !== "object") p.planNutri = {};
+        const linea = `• ${item.nombre} (${item.porcion} — ${item.kcal} kcal | P:${item.prot}g C:${item.carb}g G:${item.gras}g)`;
+        p.planNutri[slot] = p.planNutri[slot] ? `${p.planNutri[slot]}\n${linea}` : linea;
+
+        guardarDatosConsultorioCDM(db);
+        const nombresSlot = { desayuno: "Desayuno", colacionAM: "Colación AM", almuerzo: "Almuerzo", merienda: "Merienda", cena: "Cena" };
+        toast13(`✅ "${item.nombre}" agregada a ${nombresSlot[slot] || slot} de ${p.nombre}.`);
+    };
+
+    window.gc13EnviarUnaWA = function (idComida) {
+        const db = obtenerDB13();
+        const item = db?.configNutricion?.catalogoComidas?.find(x => x.id === idComida);
+        if (!item) return;
+        const p = db?.pacientes?.find(x => Number(x.id) === Number(stGuia13.pacId));
+        const tel = String(p?.whatsapp || "").replace(/\D/g, "");
+        const msg = [
+            `🍽️ *COMIDA RECOMENDADA: ${item.nombre}*`,
+            `⚖️ Porción: ${item.porcion}`,
+            `🔥 ${item.kcal} kcal | 🥩 P: ${item.prot}g | 🍚 C: ${item.carb}g | 🥑 G: ${item.gras}g`,
+            item.desc ? `\n💡 ${item.desc}` : ""
+        ].filter(Boolean).join("\n");
+        window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    };
+
+    window.gc13EnviarGuiaCompletaWA = function () {
+        const db = obtenerDB13();
+        if (!db) return;
+        const p = db.pacientes?.find(x => Number(x.id) === Number(stGuia13.pacId));
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Nutrición" };
+        const tel = String(p?.whatsapp || "").replace(/\D/g, "");
+        const cats = db.configNutricion.categoriasComidas;
+        const lista = db.configNutricion.catalogoComidas.filter(x => x.visiblePaciente !== false && (stGuia13.cat === "TODAS" || x.cat === stGuia13.cat)).slice(0, 14);
+        if (!lista.length) return;
+
+        const tituloCat = cats.find(c => c.key === stGuia13.cat)?.label || "Comidas";
+        const msg = [
+            `🥗 *${(db.configNutricion.guiaComidasMeta?.titulo || "GUÍA DE COMIDAS").toUpperCase()} (${tituloCat}) — ${lic.nombreEntidad}*`,
+            p ? `Para: *${p.nombre} ${p.apellido}*\n` : "",
+            ...lista.map(it => `• *${it.nombre}* (${it.porcion}) — ${it.kcal} kcal | P:${it.prot}g C:${it.carb}g G:${it.gras}g`)
+        ].filter(Boolean).join("\n");
+        window.open(tel ? `https://wa.me/${tel}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    };
+
+    window.gc13ImprimirGuiaA4 = function () {
+        const db = obtenerDB13();
+        if (!db) return;
+        const p = db.pacientes?.find(x => Number(x.id) === Number(stGuia13.pacId));
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : { nombreEntidad: "Consultorio Nutricional" };
+        const meta = db.configNutricion.guiaComidasMeta;
+        const cats = db.configNutricion.categoriasComidas;
+        const activas = db.configNutricion.catalogoComidas.filter(x => x.visiblePaciente !== false);
+
+        const bloques = cats.map(cat => {
+            const deCat = activas.filter(x => x.cat === cat.key);
+            if (!deCat.length) return "";
+            return `
+                <h4 style="margin:0.85rem 0 0.35rem; color:${cat.color};">${esc13(cat.label)}</h4>
+                <table>
+                    <thead><tr><th>Alimento / Comida</th><th>Porción</th><th>Kcal</th><th>P / C / G</th><th>Sugerencia</th></tr></thead>
+                    <tbody>
+                        ${deCat.map(it => `<tr><td><b>${esc13(it.nombre)}</b></td><td>${esc13(it.porcion)}</td><td>${it.kcal}</td><td>${it.prot}g / ${it.carb}g / ${it.gras}g</td><td>${esc13(it.desc || "-")}</td></tr>`).join("")}
+                    </tbody>
+                </table>
+            `;
+        }).join("");
+
+        const html = `
+            <div style="border-bottom:2.5px solid #16a34a; padding-bottom:0.7rem; margin-bottom:0.8rem; display:flex; justify-content:space-between;">
+                <div>
+                    <div style="font-size:0.7rem; font-weight:800; color:#16a34a;">${esc13(meta.titulo).toUpperCase()}</div>
+                    <h2 style="margin:2px 0;">${esc13(lic.nombreEntidad)}</h2>
+                    ${p ? `<small>Paciente: <b>${esc13(p.apellido)}, ${esc13(p.nombre)}</b></small>` : ""}
+                </div>
+                <div style="text-align:right; font-size:0.8rem;"><b>Fecha:</b> ${new Date().toLocaleDateString("es-AR")}</div>
+            </div>
+            ${bloques}
+        `;
+        if (typeof window.imprimirHojaA4Consultorio === "function") window.imprimirHojaA4Consultorio(html);
+        else {
+            const w = window.open("", "_blank");
+            if (w) { w.document.write(`<html><head><title>Guía de Comidas</title><style>body{font-family:Arial,sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;}</style></head><body>${html}</body></html>`); w.document.close(); w.print(); }
+        }
+    };
+
+    // =====================================================================
+    // NAVEGACIÓN CLÍNICA AGRUPADA (4 GRUPOS + SUB-BARRA PRO EN PC Y MÓVIL)
+    // =====================================================================
+    const GRUPOS_NUTRI_13 = [
+        {
+            id: "mediciones",
+            icon: "ri-scales-3-line",
+            label: "Mediciones",
+            short: "Mediciones",
+            items: [
+                { key: "principal", icon: "ri-line-chart-line", label: "Control Comparativo", short: "Control" },
+                { key: "calc_nutri", icon: "ri-calculator-line", label: "Fórmulas TMB / GET", short: "TMB / GET" },
+                { key: "isak_nutri", icon: "ri-ruler-2-line", label: "ISAK / Somatocarta", short: "ISAK / Soma." },
+                { key: "ninos_emb_nutri", icon: "ri-parent-line", label: "Niños y Embarazo", short: "Niños / Emb." }
+            ]
+        },
+        {
+            id: "plan",
+            icon: "ri-restaurant-2-line",
+            label: "Plan y Comidas",
+            short: "Plan",
+            items: [
+                { key: "plan_nutri", icon: "ri-file-list-2-line", label: "Plan Alimentario", short: "Plan" },
+                { key: "comidas_nutri", icon: "ri-book-open-line", label: "Guía de Comidas", short: "Comidas" }
+            ]
+        },
+        {
+            id: "entrevista",
+            icon: "ri-chat-check-line",
+            label: "Entrevista",
+            short: "Entrevista",
+            items: [
+                { key: "habitos_nutri", icon: "ri-heart-pulse-line", label: "Hábitos y Alergias", short: "Hábitos" },
+                { key: "cuest_nutri", icon: "ri-questionnaire-line", label: "Cuestionarios y 24hs", short: "Cuestionarios" }
+            ]
+        },
+        {
+            id: "archivo",
+            icon: "ri-folder-user-line",
+            label: "Archivo",
+            short: "Archivo",
+            items: [
+                { key: "documentos", icon: "ri-flask-line", label: "Estudios y Portal", short: "Estudios" },
+                { key: "consentimiento", icon: "ri-quill-pen-line", label: "Consentimiento", short: "Consent." }
+            ]
+        }
+    ];
+
+    const META_OTRAS_TABS_13 = {
+        principal: { icon: "ri-stethoscope-line", label: "Sesiones", short: "Sesiones" },
+        mapa: { icon: "ri-body-scan-line", label: "Atlas HD", short: "Atlas HD" },
+        eval_fisica: { icon: "ri-ruler-line", label: "Eval. Física", short: "Eval." },
+        anamnesis_psico: { icon: "ri-file-text-line", label: "Anamnesis", short: "Anamnesis" },
+        genograma: { icon: "ri-node-tree", label: "Genograma", short: "Genograma" },
+        consentimiento: { icon: "ri-quill-pen-line", label: "Consentimiento", short: "Consent." },
+        documentos: { icon: "ri-folder-open-line", label: "Estudios / RP", short: "Estudios" }
+    };
+
+    const ultimoSubPorGrupo13 = {};
+
+    function obtenerClaveTab13(btn) {
+        if (!btn) return "";
+        if (btn.dataset.npTab) return btn.dataset.npTab;
+        const oc = btn.getAttribute("onclick") || "";
+        const m = oc.match(/cambiarTabSuiteClinica\('([^']+)'\)/);
+        return m ? m[1] : "";
+    }
+
+    function extraerContadorTab13(btn) {
+        const m = (btn?.textContent || "").match(/\((\d+)\)/);
+        return m ? m[1] : null;
+    }
+
+    window.clinNav13IrA = function (key) {
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        if (!modal) return;
+        const botones = Array.from(modal.querySelectorAll(".clin-tabs .clin-tab"));
+        const target = botones.find(b => obtenerClaveTab13(b) === key);
+        if (target) target.click();
+    };
+
+    window.clinNav13AbrirGrupo = function (grupoId) {
+        const grupo = GRUPOS_NUTRI_13.find(g => g.id === grupoId);
+        if (!grupo) return;
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        const keysDisp = new Set(Array.from(modal?.querySelectorAll(".clin-tabs .clin-tab") || []).map(obtenerClaveTab13));
+        const preferida = ultimoSubPorGrupo13[grupoId];
+        const destino = (preferida && keysDisp.has(preferida))
+            ? preferida
+            : (grupo.items.find(it => keysDisp.has(it.key))?.key || "");
+        if (destino) window.clinNav13IrA(destino);
+    };
+
+    function sincronizarNavClinicaPro13() {
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        if (!modal || modal.classList.contains("hidden")) return;
+        const tabsBar = modal.querySelector(".clin-tabs");
+        if (!tabsBar) return;
+
+        const botones = Array.from(tabsBar.querySelectorAll(".clin-tab"));
+        if (!botones.length) return;
+
+        const mapaBtns = new Map();
+        let activeKey = "";
+        botones.forEach(b => {
+            const k = obtenerClaveTab13(b);
+            if (!k) return;
+            mapaBtns.set(k, b);
+            if (b.classList.contains("active")) activeKey = k;
+        });
+        if (!activeKey) activeKey = obtenerClaveTab13(botones[0]);
+
+        const db = obtenerDB13();
+        const p = db?.pacientes?.find(x => Number(x.id) === Number(stGuia13.pacId));
+        const esNutri = Boolean(p && norm13(p.especialidad).includes("nutri"));
+
+        tabsBar.classList.add("has-pro-nav13");
+
+        let nav = modal.querySelector("#clinProNav13");
+        if (!nav) {
+            nav = document.createElement("div");
+            nav.id = "clinProNav13";
+            nav.className = "clin-pronav13";
+            tabsBar.insertAdjacentElement("afterend", nav);
+        }
+
+        if (esNutri) {
+            const gruposVisibles = GRUPOS_NUTRI_13
+                .map(g => ({ ...g, items: g.items.filter(it => mapaBtns.has(it.key)) }))
+                .filter(g => g.items.length > 0);
+
+            const grupoActivo = gruposVisibles.find(g => g.items.some(it => it.key === activeKey)) || gruposVisibles[0];
+            if (grupoActivo && activeKey) ultimoSubPorGrupo13[grupoActivo.id] = activeKey;
+
+            const mainHTML = gruposVisibles.map(g => {
+                const act = g.id === grupoActivo.id;
+                return `
+                    <button type="button" class="clin-pronav13-mbtn ${act ? "active" : ""}" onclick="clinNav13AbrirGrupo('${g.id}')">
+                        <i class="${g.icon}"></i>
+                        <span class="lbl-full">${g.label}</span>
+                        <span class="lbl-short">${g.short}</span>
+                    </button>
+                `;
+            }).join("");
+
+            const subHTML = grupoActivo.items.length > 1 ? `
+                <div class="clin-pronav13-sub">
+                    ${grupoActivo.items.map(it => {
+                        const act = it.key === activeKey;
+                        const cnt = it.key === "cuest_nutri" && Array.isArray(p?.cuestionariosNutri)
+                            ? String(p.cuestionariosNutri.length)
+                            : extraerContadorTab13(mapaBtns.get(it.key));
+                        return `
+                            <button type="button" class="clin-pronav13-sbtn ${act ? "active" : ""}" onclick="clinNav13IrA('${it.key}')">
+                                <i class="${it.icon}"></i>
+                                <span>${it.label}</span>
+                                ${cnt !== null ? `<span class="clin-pronav13-cnt">${cnt}</span>` : ""}
+                            </button>
+                        `;
+                    }).join("")}
+                </div>
+            ` : "";
+
+            nav.innerHTML = `<div class="clin-pronav13-main">${mainHTML}</div>${subHTML}`;
+        } else {
+            const flatHTML = botones.map(b => {
+                const k = obtenerClaveTab13(b);
+                const meta = META_OTRAS_TABS_13[k] || { icon: "ri-file-list-line", label: b.textContent.trim(), short: b.textContent.trim() };
+                const cnt = extraerContadorTab13(b);
+                const act = k === activeKey;
+                return `
+                    <button type="button" class="clin-pronav13-mbtn ${act ? "active" : ""}" onclick="clinNav13IrA('${escJs13(k)}')">
+                        <i class="${meta.icon}"></i>
+                        <span class="lbl-full">${esc13(meta.label)}</span>
+                        <span class="lbl-short">${esc13(meta.short)}</span>
+                        ${cnt !== null ? `<span class="clin-pronav13-cnt">${cnt}</span>` : ""}
+                    </button>
+                `;
+            }).join("");
+            nav.innerHTML = `<div class="clin-pronav13-main cols-flat">${flatHTML}</div>`;
+        }
+    }
+
+    // =====================================================================
+    // ENGANCHE EN LA FICHA DE NUTRICIÓN (PESTAÑA "Comidas")
+    // =====================================================================
+    window.abrirTabGuiaComidasNutri13 = function () {
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        const cont = document.getElementById("clinBodyContainer");
+        if (!modal || !cont) return;
+        modal.querySelectorAll(".clin-tabs .clin-tab").forEach(b => {
+            const esEste = b.dataset.npTab === "comidas_nutri";
+            b.classList.toggle("active", esEste);
+        });
+        sincronizarNavClinicaPro13();
+        window.renderizarGuiaComidasNutricionCDM(cont, { modo: "profesional", pacienteId: stGuia13.pacId });
+    };
+
+    let aplicandoUI13 = false;
+    function inyectarTabComidasYNav13() {
+        if (aplicandoUI13) return;
+        const modal = document.getElementById("modalSuiteClinicaProCDM");
+        if (!modal || modal.classList.contains("hidden")) return;
+
+        aplicandoUI13 = true;
+        try {
+            inyectarCSSGuiaComidas13();
+            const db = obtenerDB13();
+            const p = db?.pacientes?.find(x => Number(x.id) === Number(stGuia13.pacId));
+
+            if (p && norm13(p.especialidad).includes("nutri")) {
+                const tabsBar = modal.querySelector(".clin-tabs");
+                if (tabsBar && !tabsBar.querySelector('[data-np-tab="comidas_nutri"]')) {
+                    const btnPlan = tabsBar.querySelector('button[onclick*="plan_nutri"]');
+                    const bCom = document.createElement("button");
+                    bCom.type = "button";
+                    bCom.className = "clin-tab";
+                    bCom.dataset.npTab = "comidas_nutri";
+                    bCom.textContent = "Comidas";
+                    bCom.onclick = () => abrirTabGuiaComidasNutri13();
+                    if (btnPlan) btnPlan.insertAdjacentElement("afterend", bCom);
+                    else tabsBar.appendChild(bCom);
+                }
+            }
+
+            sincronizarNavClinicaPro13();
+        } finally {
+            aplicandoUI13 = false;
+        }
+    }
+
+    let __obsComidas13 = null;
+    function conectarHooksComidas13() {
+        if (typeof window.abrirSuiteClinicaPacientePro === "function" && !window.__cdmHookComidas13) {
+            window.__cdmHookComidas13 = true;
+            const _origAbrir = window.abrirSuiteClinicaPacientePro;
+            window.abrirSuiteClinicaPacientePro = function (idPac) {
+                stGuia13.pacId = Number(idPac);
+                stGuia13.verFormAdd = false;
+                stGuia13.verConfigGuia = false;
+                stGuia13.editId = null;
+                const res = _origAbrir.apply(this, arguments);
+                setTimeout(inyectarTabComidasYNav13, 0);
+                const modal = document.getElementById("modalSuiteClinicaProCDM");
+                if (modal && !__obsComidas13) {
+                    __obsComidas13 = new MutationObserver(() => {
+                        if (!aplicandoUI13) setTimeout(inyectarTabComidasYNav13, 0);
+                    });
+                    __obsComidas13.observe(modal, { childList: true, subtree: false });
+                }
+                return res;
+            };
+        }
+        if (typeof window.cambiarTabSuiteClinica === "function" && !window.__cdmHookTabCom13) {
+            window.__cdmHookTabCom13 = true;
+            const _origTab = window.cambiarTabSuiteClinica;
+            window.cambiarTabSuiteClinica = function () {
+                const res = _origTab.apply(this, arguments);
+                setTimeout(inyectarTabComidasYNav13, 0);
+                return res;
+            };
+        }
+        if (typeof window.abrirTabNutriPlus12 === "function" && !window.__cdmHookTabPlus13) {
+            window.__cdmHookTabPlus13 = true;
+            const _origPlus = window.abrirTabNutriPlus12;
+            window.abrirTabNutriPlus12 = function () {
+                const res = _origPlus.apply(this, arguments);
+                setTimeout(sincronizarNavClinicaPro13, 0);
+                return res;
+            };
+        }
+        if (typeof window.guardarRespuestasCuestionarioPac12 === "function" && !window.__cdmHookCuest13) {
+            window.__cdmHookCuest13 = true;
+            const _origG = window.guardarRespuestasCuestionarioPac12;
+            window.guardarRespuestasCuestionarioPac12 = function () {
+                const res = _origG.apply(this, arguments);
+                setTimeout(sincronizarNavClinicaPro13, 20);
+                return res;
+            };
+            const _origE = window.eliminarCuestionarioPac12;
+            if (typeof _origE === "function") {
+                window.eliminarCuestionarioPac12 = function () {
+                    const res = _origE.apply(this, arguments);
+                    setTimeout(sincronizarNavClinicaPro13, 20);
+                    return res;
+                };
+            }
+        }
+    }
+
+    conectarHooksComidas13();
+    document.addEventListener("DOMContentLoaded", conectarHooksComidas13);
+})();
