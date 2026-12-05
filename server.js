@@ -1,11 +1,10 @@
 /**
  * server.js - Servidor Backend Oficial Multi-Club, Multi-Gimnasio & Consultorios (SaaS Suite)
- * Incluye control de Demos vs Sistema Real (privacidad por mail), Biometría WebAuthn (Huella/Face ID),
- * Sub-Administradores con permisos granulares, Auditoría, Persistencia Consultorio/Gabinete,
- * Rutinas Autogestionadas por Usuario, Eliminación Libre de Comercios/Demos y Contabilidad/Caja en MongoDB
+ * Escalable para múltiples clientes: consultas directas indexadas en MongoDB (sin carga masiva a RAM),
+ * Almacenamiento de Archivos binarios en colección aparte (cdm_archivos_v1), WebAuthn (Huella/Face ID),
+ * Privacidad por email, Sub-Administradores, Auditoría, Consultorio, Rutinas Autogestionadas y Caja
  * Desarrollado por Gonzalo Adanchú
  */
-
 
 const express = require('express');
 const mongoose = require('mongoose');
@@ -17,12 +16,12 @@ const crypto = require('crypto');
 const app = express();
 
 app.use((req, res, next) => {
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  res.set('CDN-Cache-Control', 'no-store');
-  res.set('Surrogate-Control', 'no-store');
-  res.set('Pragma', 'no-cache');
-  res.set('Expires', '0');
-  next();
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('CDN-Cache-Control', 'no-store');
+    res.set('Surrogate-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+    next();
 });
 
 app.use(cors());
@@ -30,7 +29,7 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // ============================================================================
-// 1. CONEXIÓN AISLADA A MONGODB ATLAS / LOCAL
+// 1. CONEXIÓN AISLADA A MONGODB ATLAS / LOCAL + ÍNDICES ESCALABLES
 // ============================================================================
 
 const PORT = process.env.PORT || 3000;
@@ -64,11 +63,61 @@ const cdmClubStateSchema = new mongoose.Schema({
     collection: 'cdm_estado_maestro_v1'
 });
 
+// Índices secundarios para búsquedas directas O(log N) en logins, staff y recuperación
+cdmClubStateSchema.index({ 'licenciaConfig.adminUsuario': 1 });
+cdmClubStateSchema.index({ 'licenciaConfig.adminEmail': 1 });
+cdmClubStateSchema.index({ 'subAdmins.usuario': 1 });
+cdmClubStateSchema.index({ 'personas.codigoAcceso': 1 });
+cdmClubStateSchema.index({ 'consultorio.pacientes.codigoAcceso': 1 });
+cdmClubStateSchema.index({ 'consultorio.pacientes.dni': 1 });
+
 const cdmConnection = mongoose.createConnection(CDM_MONGO_URI, {
     serverSelectionTimeoutMS: 8000
 });
 
 const CdmStateModel = cdmConnection.model('CdmClubState', cdmClubStateSchema);
+
+const cdmArchivoSchema = new mongoose.Schema({
+    archivoId: { type: String, required: true, unique: true, index: true },
+    claveClub: { type: String, required: true, index: true },
+    pacienteId: { type: String, default: '' },
+    nombre: { type: String, default: 'archivo' },
+    mimeType: { type: String, default: 'application/octet-stream' },
+    tamanoBytes: { type: Number, default: 0 },
+    datos: { type: Buffer, required: true },
+    creadoISO: { type: String, default: () => new Date().toISOString() }
+}, {
+    collection: 'cdm_archivos_v1'
+});
+
+const CdmArchivoModel = cdmConnection.model('CdmArchivo', cdmArchivoSchema);
+
+async function guardarArchivoBinarioEnMongo({ claveClub, pacienteId = '', nombre = 'archivo', dataUrl = '' }) {
+    const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+    if (!match) throw new Error('Formato de archivo inválido.');
+    const mimeType = match[1] || 'application/octet-stream';
+    const datos = Buffer.from(match[2], 'base64');
+    if (datos.length > 6 * 1024 * 1024) {
+        throw new Error('El archivo supera el máximo permitido de 6 MB.');
+    }
+    const archivoId = crypto.randomBytes(16).toString('hex');
+    await CdmArchivoModel.create({
+        archivoId,
+        claveClub: String(claveClub || CLAVE_CLUB_POR_DEFECTO).trim(),
+        pacienteId: String(pacienteId || ''),
+        nombre: String(nombre || 'archivo').slice(0, 180),
+        mimeType,
+        tamanoBytes: datos.length,
+        datos
+    });
+    return {
+        archivoId,
+        url: `/api/cdm/archivos/${archivoId}`,
+        nombre: String(nombre || 'archivo').slice(0, 180),
+        mimeType,
+        tamanoBytes: datos.length
+    };
+}
 
 cdmConnection.on('connected', () => {
     mongoConectado = true;
@@ -112,6 +161,10 @@ async function asegurarConexionMongo() {
 // ============================================================================
 // 2. HELPERS DE SEGURIDAD (SCRYPT, TOKENS HMAC, EMAIL Y WEBAUTHN)
 // ============================================================================
+
+function escapeRegex(str) {
+    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function toBase64Url(buf) {
     return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
@@ -222,7 +275,8 @@ function tieneDatosConsultorio(cons) {
         (Array.isArray(cons.sesiones) && cons.sesiones.length > 0) ||
         (Array.isArray(cons.profesionales) && cons.profesionales.length > 0) ||
         (Array.isArray(cons.mutuales) && cons.mutuales.length > 0) ||
-        (Array.isArray(cons.derivaciones) && cons.derivaciones.length > 0)
+        (Array.isArray(cons.derivaciones) && cons.derivaciones.length > 0) ||
+        (cons.configNutricion && Object.keys(cons.configNutricion).length > 0)
     );
 }
 
@@ -396,7 +450,7 @@ async function inicializarEstadoEnMongoSiVacio() {
     try {
         const mapaDisco = leerMapaClubesDesdeDisco();
         for (const [clave, datosClub] of Object.entries(mapaDisco)) {
-            const existe = await CdmStateModel.findOne({ claveClub: clave }).lean();
+            const existe = await CdmStateModel.findOne({ claveClub: clave }, { _id: 1 }).lean();
             if (!existe) {
                 await CdmStateModel.findOneAndUpdate(
                     { claveClub: clave },
@@ -408,19 +462,6 @@ async function inicializarEstadoEnMongoSiVacio() {
     } catch (e) {
         console.error('⚠️ Error inicializando documentos en Mongo:', e.message);
     }
-}
-
-async function obtenerTodosLosClubes() {
-    const mapaDisco = leerMapaClubesDesdeDisco();
-    if (await asegurarConexionMongo()) {
-        try {
-            const docs = await CdmStateModel.find({}).lean();
-            docs.forEach(d => { if (d && d.claveClub) mapaDisco[d.claveClub] = d; });
-        } catch (e) {
-            console.error('⚠️ Error listando clubes en Mongo:', e.message);
-        }
-    }
-    return mapaDisco;
 }
 
 async function obtenerEstadoMaestroClub(claveClub = CLAVE_CLUB_POR_DEFECTO) {
@@ -441,21 +482,204 @@ async function obtenerEstadoMaestroClub(claveClub = CLAVE_CLUB_POR_DEFECTO) {
     return mapa[clave];
 }
 
+// ============================================================================
+// 2C. CONSULTAS DIRECTAS EN MONGODB (SIN CARGAR TODOS LOS CLUBES A MEMORIA)
+// ============================================================================
+
+async function verificarColisionUsuarioGlobal({ usuarioNorm, excluirClaveClubPrincipal = null, excluirStaffId = null }) {
+    const uNorm = String(usuarioNorm || '').trim().toLowerCase();
+    if (!uNorm) return { colision: false };
+
+    if (await asegurarConexionMongo()) {
+        const regexUser = new RegExp(`^${escapeRegex(uNorm)}$`, 'i');
+
+        const filtroPrincipal = { 'licenciaConfig.adminUsuario': regexUser };
+        if (excluirClaveClubPrincipal) filtroPrincipal.claveClub = { $ne: excluirClaveClubPrincipal };
+        const hitPrincipal = await CdmStateModel.findOne(filtroPrincipal, { claveClub: 1 }).lean();
+        if (hitPrincipal) return { colision: true, tipo: 'principal' };
+
+        const elemMatchStaff = { usuario: regexUser };
+        if (excluirStaffId !== null && excluirStaffId !== undefined && String(excluirStaffId) !== '') {
+            const idStr = String(excluirStaffId);
+            const idNum = Number(idStr);
+            elemMatchStaff.id = Number.isNaN(idNum) ? { $ne: idStr } : { $nin: [idStr, idNum] };
+        }
+        const hitStaff = await CdmStateModel.findOne({ subAdmins: { $elemMatch: elemMatchStaff } }, { claveClub: 1 }).lean();
+        if (hitStaff) return { colision: true, tipo: 'staff' };
+
+        return { colision: false };
+    }
+
+    // Fallback respaldo en disco
+    const mapa = leerMapaClubesDesdeDisco();
+    for (const c of Object.values(mapa)) {
+        const uMain = String(c.licenciaConfig?.adminUsuario || '').toLowerCase();
+        if (uMain === uNorm && c.claveClub !== excluirClaveClubPrincipal) {
+            return { colision: true, tipo: 'principal' };
+        }
+        const colisionStaff = (c.subAdmins || []).find(s =>
+            String(s.usuario || '').toLowerCase() === uNorm && String(s.id) !== String(excluirStaffId || '')
+        );
+        if (colisionStaff) return { colision: true, tipo: 'staff' };
+    }
+    return { colision: false };
+}
+
+async function buscarClubesPorLoginAdmin(usuarioNorm, clubPreferido = '') {
+    const uNorm = String(usuarioNorm || '').trim().toLowerCase();
+    if (!uNorm) return [];
+
+    let lista = [];
+    if (await asegurarConexionMongo()) {
+        const regexUser = new RegExp(`^${escapeRegex(uNorm)}$`, 'i');
+        const conds = [
+            { 'licenciaConfig.adminUsuario': regexUser },
+            { 'subAdmins.usuario': regexUser }
+        ];
+        if (uNorm === 'cdm' || uNorm === 'admin') {
+            conds.push({ claveClub: CLAVE_CLUB_POR_DEFECTO });
+        }
+        if (uNorm === 'cdm') {
+            conds.push({ 'licenciaConfig.adminUsuario': { $in: [null, ''] } });
+        }
+        lista = await CdmStateModel.find({ $or: conds }).lean();
+    } else {
+        lista = Object.values(leerMapaClubesDesdeDisco());
+    }
+
+    if (clubPreferido && lista.length > 1) {
+        lista.sort((a, b) => (a.claveClub === clubPreferido ? -1 : b.claveClub === clubPreferido ? 1 : 0));
+    }
+    return lista;
+}
+
+async function buscarClubPorRecuperacion(identificadorNorm) {
+    const idNorm = String(identificadorNorm || '').trim().toLowerCase();
+    if (!idNorm) return null;
+
+    if (await asegurarConexionMongo()) {
+        const regexId = new RegExp(`^${escapeRegex(idNorm)}$`, 'i');
+        return await CdmStateModel.findOne({
+            'licenciaConfig.adminEmail': { $type: 'string', $ne: '' },
+            $or: [
+                { 'licenciaConfig.adminEmail': regexId },
+                { 'licenciaConfig.adminUsuario': regexId }
+            ]
+        }).lean();
+    }
+
+    const mapa = leerMapaClubesDesdeDisco();
+    return Object.values(mapa).find(c => {
+        const lic = c.licenciaConfig || {};
+        return (lic.adminEmail && lic.adminEmail.toLowerCase() === idNorm) ||
+               (lic.adminUsuario && lic.adminUsuario.toLowerCase() === idNorm && lic.adminEmail);
+    }) || null;
+}
+
+function buscarMatchCodigoEnClub(estadoClub, { rawInput, limpioInput, soloNumeros }) {
+    if (!estadoClub) return null;
+    const lic = estadoClub.licenciaConfig || {};
+    const bloqueado = lic.estadoServicio === 'suspendido' || estaDemoVencida(lic);
+
+    const pacs = Array.isArray(estadoClub.consultorio?.pacientes) ? estadoClub.consultorio.pacientes : [];
+    const pacHit = pacs.find(p => {
+        if (!p) return false;
+        const codP = String(p.codigoAcceso || `PAC-${p.id}`).toUpperCase();
+        const codPLimpio = codP.replace(/[^A-Z0-9]/g, '');
+        const dniP = String(p.dni || '').replace(/\D/g, '');
+        return codP === rawInput || codPLimpio === limpioInput || (soloNumeros.length >= 7 && dniP === soloNumeros);
+    });
+    if (pacHit) {
+        return { tipo: 'paciente', bloqueado, estadoClub, paciente: pacHit };
+    }
+
+    const siglaClub = String(lic.siglaCodigo || 'CDM').toUpperCase();
+    const encontrado = (estadoClub.personas || []).find(p => {
+        if (!p || !p.activo || !p.codigoAcceso) return false;
+        const codCompleto = String(p.codigoAcceso).toUpperCase();
+        const codLimpio = codCompleto.replace(/[^A-Z0-9]/g, '');
+        const soloSufijo = codCompleto.replace(`${siglaClub}-`, '').replace('CDM-', '');
+        return codCompleto === rawInput || codLimpio === limpioInput || soloSufijo === rawInput;
+    });
+    if (encontrado) {
+        return { tipo: 'persona', bloqueado, estadoClub, persona: encontrado };
+    }
+
+    return null;
+}
+
+async function buscarAccesoPorCodigoGlobal({ rawInput, limpioInput, soloNumeros, clubPreferido = '' }) {
+    if (!rawInput) return null;
+
+    if (await asegurarConexionMongo()) {
+        // 1. Intento ultrarrápido en el comercio preferido (O(1) por claveClub)
+        if (clubPreferido) {
+            const docPref = await CdmStateModel.findOne({ claveClub: clubPreferido }).lean();
+            const hitPref = buscarMatchCodigoEnClub(docPref, { rawInput, limpioInput, soloNumeros });
+            if (hitPref) return hitPref;
+        }
+
+        // 2. Consulta filtrada directa en MongoDB (trae solo los posibles coincidentes)
+        const conds = [];
+        if (limpioInput.length >= 2) {
+            const flexPattern = limpioInput.split('').map(escapeRegex).join('[^A-Z0-9]*');
+            const regexCodigo = new RegExp(`(?:^|[^A-Z0-9])${flexPattern}$`, 'i');
+            conds.push({ 'consultorio.pacientes.codigoAcceso': regexCodigo });
+            conds.push({ 'personas.codigoAcceso': regexCodigo });
+        }
+        if (soloNumeros.length >= 7) {
+            const dniPattern = soloNumeros.split('').join('\\D*');
+            conds.push({ 'consultorio.pacientes.dni': new RegExp(`^\\D*${dniPattern}\\D*$`) });
+        }
+        if (rawInput.startsWith('PAC') && soloNumeros.length > 0) {
+            const idNum = Number(soloNumeros);
+            conds.push({
+                'consultorio.pacientes.id': Number.isNaN(idNum) ? soloNumeros : { $in: [idNum, soloNumeros] }
+            });
+        }
+
+        if (conds.length === 0) return null;
+
+        const filtro = { $or: conds };
+        if (clubPreferido) filtro.claveClub = { $ne: clubPreferido };
+
+        const candidatos = await CdmStateModel.find(filtro).lean();
+        for (const doc of candidatos) {
+            const hit = buscarMatchCodigoEnClub(doc, { rawInput, limpioInput, soloNumeros });
+            if (hit) return hit;
+        }
+        return null;
+    }
+
+    // Fallback respaldo en disco
+    const mapa = leerMapaClubesDesdeDisco();
+    const lista = Object.values(mapa);
+    if (clubPreferido && mapa[clubPreferido]) {
+        lista.sort((a, b) => (a.claveClub === clubPreferido ? -1 : b.claveClub === clubPreferido ? 1 : 0));
+    }
+    for (const doc of lista) {
+        const hit = buscarMatchCodigoEnClub(doc, { rawInput, limpioInput, soloNumeros });
+        if (hit) return hit;
+    }
+    return null;
+}
+
 async function guardarEstadoMaestroClub(nuevoEstado, claveClubParam = null) {
     const clave = String(claveClubParam || nuevoEstado.claveClub || nuevoEstado.licenciaConfig?.claveClub || CLAVE_CLUB_POR_DEFECTO).trim();
-    const mapa = leerMapaClubesDesdeDisco();
     const conectada = await asegurarConexionMongo();
 
-    let previo = mapa[clave] || null;
+    let previo = null;
     if (conectada) {
         try {
-            const docMongo = await CdmStateModel.findOne({ claveClub: clave }).lean();
-            if (docMongo) previo = docMongo;
+            previo = await CdmStateModel.findOne({ claveClub: clave }).lean();
         } catch (e) {
             console.error('⚠️ Error leyendo estado previo de MongoDB:', e.message);
         }
     }
-    if (!previo) previo = crearEstadoVacioClub(clave);
+    if (!previo) {
+        const mapaLocal = leerMapaClubesDesdeDisco();
+        previo = mapaLocal[clave] || crearEstadoVacioClub(clave);
+    }
 
     let subAdminsFinal = previo.subAdmins || [];
     if (Array.isArray(nuevoEstado.subAdmins)) {
@@ -520,9 +744,6 @@ async function guardarEstadoMaestroClub(nuevoEstado, claveClubParam = null) {
         licenciaConfig: licenciaFinal
     };
 
-    mapa[clave] = payload;
-    guardarMapaClubesEnDisco(mapa);
-
     let mongoGuardado = false;
     let mongoError = null;
 
@@ -542,6 +763,13 @@ async function guardarEstadoMaestroClub(nuevoEstado, claveClubParam = null) {
         mongoError = 'Base desconectada (revisar CDM_MONGO_URI en Hostinger)';
     }
 
+    // Solo escribir JSON en disco si MongoDB falló o está desconectado (evita bloquear el event loop en producción)
+    if (!mongoGuardado) {
+        const mapa = leerMapaClubesDesdeDisco();
+        mapa[clave] = payload;
+        guardarMapaClubesEnDisco(mapa);
+    }
+
     return { ...payload, _mongoGuardado: mongoGuardado, _mongoError: mongoError };
 }
 
@@ -558,6 +786,54 @@ function resumirListaClubes(mapaClubes) {
             licenciaConfig: sanitizarLicenciaPublica(c.licenciaConfig || {})
         };
     });
+}
+
+async function obtenerResumenClubesLiviano() {
+    if (await asegurarConexionMongo()) {
+        try {
+            const docs = await CdmStateModel.aggregate([
+                {
+                    $project: {
+                        claveClub: 1,
+                        ultimaActualizacionISO: 1,
+                        licenciaConfig: 1,
+                        cantDep: {
+                            $size: {
+                                $filter: {
+                                    input: { $cond: [{ $isArray: '$personas' }, '$personas', []] },
+                                    as: 'p',
+                                    cond: { $eq: ['$$p.activo', true] }
+                                }
+                            }
+                        },
+                        cantidadPacientes: {
+                            $size: { $cond: [{ $isArray: '$consultorio.pacientes' }, '$consultorio.pacientes', []] }
+                        },
+                        cantidadStaff: {
+                            $size: {
+                                $filter: {
+                                    input: { $cond: [{ $isArray: '$subAdmins' }, '$subAdmins', []] },
+                                    as: 's',
+                                    cond: { $ne: ['$$s.activo', false] }
+                                }
+                            }
+                        }
+                    }
+                }
+            ]);
+            return docs.map(d => ({
+                claveClub: d.claveClub,
+                ultimaActualizacionISO: d.ultimaActualizacionISO,
+                cantidadPersonas: (d.cantDep || 0) + (d.cantidadPacientes || 0),
+                cantidadPacientes: d.cantidadPacientes || 0,
+                cantidadStaff: d.cantidadStaff || 0,
+                licenciaConfig: sanitizarLicenciaPublica(d.licenciaConfig || {})
+            }));
+        } catch (e) {
+            console.error('⚠️ Error en resumen liviano de clubes:', e.message);
+        }
+    }
+    return resumirListaClubes(leerMapaClubesDesdeDisco());
 }
 
 function sanitizarEstadoParaRespuesta(estado) {
@@ -592,12 +868,13 @@ app.get('/api/cdm/estado', async (req, res) => {
     try {
         const clave = req.query.club || CLAVE_CLUB_POR_DEFECTO;
         const estado = await obtenerEstadoMaestroClub(clave);
-        const todos = await obtenerTodosLosClubes();
+        const clubes = await obtenerResumenClubesLiviano();
+
         res.json({
             ok: true,
             motor: mongoConectado ? `mongoose_${cdmConnection.name}` : 'json_disco_local',
             estado: sanitizarEstadoParaRespuesta(estado),
-            clubes: resumirListaClubes(todos)
+            clubes
         });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
@@ -730,10 +1007,67 @@ app.post('/api/cdm/finanzas', async (req, res) => {
     }
 });
 
+// ============================================================================
+// 3A-BIS. ALMACENAMIENTO ESCALABLE DE ARCHIVOS (PDFs / IMÁGENES EN COLECCIÓN APARTE)
+// ============================================================================
+
+app.post('/api/cdm/archivos', async (req, res) => {
+    try {
+        const { claveClub, pacienteId, nombre, dataUrl } = req.body || {};
+        if (!dataUrl) return res.status(400).json({ ok: false, error: 'Falta el archivo a subir.' });
+        if (!(await asegurarConexionMongo())) {
+            return res.status(503).json({ ok: false, error: 'Base de datos desconectada.' });
+        }
+        const guardado = await guardarArchivoBinarioEnMongo({
+            claveClub: claveClub || CLAVE_CLUB_POR_DEFECTO,
+            pacienteId: pacienteId || '',
+            nombre: nombre || 'archivo',
+            dataUrl
+        });
+        res.json({ ok: true, ...guardado });
+    } catch (err) {
+        res.status(400).json({ ok: false, error: err.message });
+    }
+});
+
+app.get('/api/cdm/archivos/:archivoId', async (req, res) => {
+    try {
+        const archivoId = String(req.params.archivoId || '').trim();
+        if (!archivoId || !(await asegurarConexionMongo())) {
+            return res.status(404).send('Archivo no encontrado');
+        }
+        const doc = await CdmArchivoModel.findOne({ archivoId }).lean();
+        if (!doc || !doc.datos) return res.status(404).send('Archivo no encontrado');
+
+        const buf = Buffer.isBuffer(doc.datos) ? doc.datos : Buffer.from(doc.datos.buffer || doc.datos);
+        const nombreSeguro = String(doc.nombre || 'archivo').replace(/["\r\n]/g, '');
+        const disposicion = req.query.download === '1' ? 'attachment' : 'inline';
+
+        res.set('Content-Type', doc.mimeType || 'application/octet-stream');
+        res.set('Content-Disposition', `${disposicion}; filename="${nombreSeguro}"`);
+        res.set('Cache-Control', 'private, max-age=86400');
+        res.send(buf);
+    } catch (err) {
+        res.status(500).send('Error al leer archivo');
+    }
+});
+
+app.delete('/api/cdm/archivos/:archivoId', async (req, res) => {
+    try {
+        const archivoId = String(req.params.archivoId || '').trim();
+        if (archivoId && (await asegurarConexionMongo())) {
+            await CdmArchivoModel.deleteOne({ archivoId });
+        }
+        res.json({ ok: true });
+    } catch (err) {
+        res.status(500).json({ ok: false, error: err.message });
+    }
+});
+
 app.get('/api/cdm/clubes', async (req, res) => {
     try {
-        const todos = await obtenerTodosLosClubes();
-        res.json({ ok: true, clubes: resumirListaClubes(todos) });
+        const clubes = await obtenerResumenClubesLiviano();
+        res.json({ ok: true, clubes });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
     }
@@ -749,8 +1083,8 @@ app.post('/api/cdm/clubes/nuevo', async (req, res) => {
 
         const estadoInicial = crearEstadoVacioClub(claveNueva, { ...lic, claveClub: claveNueva });
         const guardado = await guardarEstadoMaestroClub(estadoInicial, claveNueva);
-        const todos = await obtenerTodosLosClubes();
-        res.json({ ok: true, claveClub: claveNueva, estado: sanitizarEstadoParaRespuesta(guardado), clubes: resumirListaClubes(todos) });
+        const clubes = await obtenerResumenClubesLiviano();
+        res.json({ ok: true, claveClub: claveNueva, estado: sanitizarEstadoParaRespuesta(guardado), clubes });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
     }
@@ -762,14 +1096,17 @@ app.delete('/api/cdm/clubes/:claveClub', async (req, res) => {
         if (!clave) {
             return res.status(400).json({ ok: false, error: 'Falta la clave del comercio a eliminar.' });
         }
-        const mapa = leerMapaClubesDesdeDisco();
-        delete mapa[clave];
-        guardarMapaClubesEnDisco(mapa);
+        if (fs.existsSync(ARCHIVO_RESPALDO_DISCO)) {
+            const mapa = leerMapaClubesDesdeDisco();
+            delete mapa[clave];
+            guardarMapaClubesEnDisco(mapa);
+        }
         if (await asegurarConexionMongo()) {
             await CdmStateModel.deleteOne({ claveClub: clave });
+            await CdmArchivoModel.deleteMany({ claveClub: clave });
         }
-        const todos = await obtenerTodosLosClubes();
-        res.json({ ok: true, eliminado: clave, clubes: resumirListaClubes(todos) });
+        const clubes = await obtenerResumenClubesLiviano();
+        res.json({ ok: true, eliminado: clave, clubes });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
     }
@@ -806,23 +1143,19 @@ app.post('/api/cdm/staff', async (req, res) => {
             return res.status(400).json({ ok: false, mensaje: `El usuario "${usuarioNorm}" está reservado para el SuperAdmin.` });
         }
 
-        const todos = await obtenerTodosLosClubes();
-        const estado = todos[clave] || await obtenerEstadoMaestroClub(clave);
         const idEdit = staff.id ? String(staff.id) : null;
-
-        for (const c of Object.values(todos)) {
-            const uMain = String(c.licenciaConfig?.adminUsuario || '').toLowerCase();
-            if (uMain === usuarioNorm) {
-                return res.status(409).json({ ok: false, mensaje: `El usuario "${usuarioNorm}" ya pertenece a un Administrador Principal. Elegí otro.` });
-            }
-            const colisionStaff = (c.subAdmins || []).find(s =>
-                String(s.usuario || '').toLowerCase() === usuarioNorm && String(s.id) !== idEdit
-            );
-            if (colisionStaff) {
-                return res.status(409).json({ ok: false, mensaje: `El usuario "${usuarioNorm}" ya está en uso. Elegí otro.` });
-            }
+        const chequeo = await verificarColisionUsuarioGlobal({
+            usuarioNorm,
+            excluirStaffId: idEdit
+        });
+        if (chequeo.colision) {
+            const msg = chequeo.tipo === 'principal'
+                ? `El usuario "${usuarioNorm}" ya pertenece a un Administrador Principal. Elegí otro.`
+                : `El usuario "${usuarioNorm}" ya está en uso. Elegí otro.`;
+            return res.status(409).json({ ok: false, mensaje: msg });
         }
 
+        const estado = await obtenerEstadoMaestroClub(clave);
         if (!Array.isArray(estado.subAdmins)) estado.subAdmins = [];
         const idx = idEdit ? estado.subAdmins.findIndex(s => String(s.id) === idEdit) : -1;
 
@@ -990,17 +1323,40 @@ app.post('/api/cdm/paciente/:id/estudio', async (req, res) => {
             return res.status(403).json({ ok: false, error: 'El profesional desactivó la subida de archivos para esta cuenta.' });
         }
 
+        let archivoId = '';
+        let archivoUrl = '';
+        let archivoDataUrlFinal = String(estudio.archivoDataUrl || '');
+
+        if (archivoDataUrlFinal.startsWith('data:') && (await asegurarConexionMongo())) {
+            try {
+                const subido = await guardarArchivoBinarioEnMongo({
+                    claveClub: estadoActual.claveClub,
+                    pacienteId: idPac,
+                    nombre: estudio.archivoNombre || estudio.titulo,
+                    dataUrl: archivoDataUrlFinal
+                });
+                archivoId = subido.archivoId;
+                archivoUrl = subido.url;
+                archivoDataUrlFinal = '';
+            } catch (errSub) {
+                return res.status(400).json({ ok: false, error: errSub.message });
+            }
+        }
+
         if (!Array.isArray(pac.estudios)) pac.estudios = [];
         pac.estudios.unshift({
             id: estudio.id || Date.now(),
             titulo: String(estudio.titulo).trim(),
             fecha: estudio.fecha || obtenerHoyAR(),
             url: estudio.url || '',
-            archivoDataUrl: estudio.archivoDataUrl || '',
+            archivoId,
+            archivoUrl,
+            archivoDataUrl: archivoDataUrlFinal,
             archivoNombre: estudio.archivoNombre || '',
             nota: String(estudio.nota || '').trim(),
             subidoPor: 'paciente'
         });
+        estadoActual.forzarConsultorio = true;
 
         await guardarEstadoMaestroClub(estadoActual, estadoActual.claveClub);
         res.json({ ok: true, estudios: pac.estudios });
@@ -1017,13 +1373,13 @@ app.post('/api/cdm/auth-admin', async (req, res) => {
     try {
         const usuario = String(req.body?.usuario || '').trim().toLowerCase();
         const clave = String(req.body?.clave || '').trim();
-        const clubPreferido = req.body?.claveClub || '';
-        const todos = await obtenerTodosLosClubes();
+        const clubPreferido = String(req.body?.claveClub || '').trim();
 
-        const lista = Object.values(todos);
-        if (clubPreferido && todos[clubPreferido]) {
-            lista.sort((a, b) => (a.claveClub === clubPreferido ? -1 : b.claveClub === clubPreferido ? 1 : 0));
+        if (!usuario || !clave) {
+            return res.status(401).json({ ok: false, mensaje: 'Usuario o contraseña incorrectos.' });
         }
+
+        const lista = await buscarClubesPorLoginAdmin(usuario, clubPreferido);
 
         // 1. Buscar Admin Principal del Comercio (soporta clave provisoria o clave privada hasheada)
         const matchPrincipal = lista.find(c => {
@@ -1082,6 +1438,8 @@ app.post('/api/cdm/auth-admin', async (req, res) => {
                 nombre: `Admin • ${lic.nombreEntidad || 'Comercio'}`
             });
 
+            const clubes = await obtenerResumenClubesLiviano();
+
             return res.json({
                 ok: true,
                 nivelAdmin: 'principal',
@@ -1089,11 +1447,11 @@ app.post('/api/cdm/auth-admin', async (req, res) => {
                 claveClub: matchPrincipal.claveClub,
                 bioEnrollToken,
                 estado: sanitizarEstadoParaRespuesta(matchPrincipal),
-                clubes: resumirListaClubes(todos)
+                clubes
             });
         }
 
-        // 2. Buscar Sub-Administrador (Staff) en todos los comercios
+        // 2. Buscar Sub-Administrador (Staff) entre los documentos coincidentes
         for (const club of lista) {
             const hitStaff = (club.subAdmins || []).find(sa =>
                 String(sa.usuario || '').toLowerCase() === usuario && verificarClaveStaff(clave, sa)
@@ -1161,17 +1519,15 @@ app.post('/api/cdm/auth-privacidad/enviar-codigo', async (req, res) => {
             return res.status(400).json({ ok: false, mensaje: 'Ese nombre de usuario está reservado. Elegí otro.' });
         }
 
-        const todos = await obtenerTodosLosClubes();
-        for (const c of Object.values(todos)) {
-            if (c.claveClub !== tk.claveClub && String(c.licenciaConfig?.adminUsuario || '').toLowerCase() === userNorm) {
-                return res.status(409).json({ ok: false, mensaje: `El usuario "${userNorm}" ya está en uso. Elegí otro.` });
-            }
-            if ((c.subAdmins || []).some(s => String(s.usuario || '').toLowerCase() === userNorm)) {
-                return res.status(409).json({ ok: false, mensaje: `El usuario "${userNorm}" ya está en uso. Elegí otro.` });
-            }
+        const chequeo = await verificarColisionUsuarioGlobal({
+            usuarioNorm: userNorm,
+            excluirClaveClubPrincipal: tk.claveClub
+        });
+        if (chequeo.colision) {
+            return res.status(409).json({ ok: false, mensaje: `El usuario "${userNorm}" ya está en uso. Elegí otro.` });
         }
 
-        const club = todos[tk.claveClub] || await obtenerEstadoMaestroClub(tk.claveClub);
+        const club = await obtenerEstadoMaestroClub(tk.claveClub);
         const codigo = String(crypto.randomInt(100000, 999999));
 
         await enviarCorreoCodigoSeguridad({
@@ -1271,13 +1627,7 @@ app.post('/api/cdm/auth-recuperar/enviar-codigo', async (req, res) => {
             return res.status(400).json({ ok: false, mensaje: 'Ingresá tu usuario o correo electrónico.' });
         }
 
-        const todos = await obtenerTodosLosClubes();
-        const match = Object.values(todos).find(c => {
-            const lic = c.licenciaConfig || {};
-            return (lic.adminEmail && lic.adminEmail.toLowerCase() === identificador) ||
-                   (lic.adminUsuario && lic.adminUsuario.toLowerCase() === identificador && lic.adminEmail);
-        });
-
+        const match = await buscarClubPorRecuperacion(identificador);
         if (!match || !match.licenciaConfig?.adminEmail) {
             return res.status(404).json({ ok: false, mensaje: 'No encontramos una cuenta con correo verificado para esos datos.' });
         }
@@ -1338,82 +1688,69 @@ app.post('/api/cdm/auth-recuperar/confirmar', async (req, res) => {
 app.post('/api/cdm/auth-codigo', async (req, res) => {
     try {
         const rawInput = String(req.body?.codigo || '').trim().toUpperCase();
+        if (!rawInput) {
+            return res.status(404).json({ ok: false, mensaje: 'Código inválido o inactivo.' });
+        }
         const limpioInput = rawInput.replace(/[^A-Z0-9]/g, '');
         const soloNumeros = rawInput.replace(/\D/g, '');
-        const clubPreferido = req.body?.claveClub || '';
-        const todos = await obtenerTodosLosClubes();
+        const clubPreferido = String(req.body?.claveClub || '').trim();
 
-        const listaClubes = Object.values(todos);
-        if (clubPreferido && todos[clubPreferido]) {
-            listaClubes.sort((a, b) => (a.claveClub === clubPreferido ? -1 : b.claveClub === clubPreferido ? 1 : 0));
+        const match = await buscarAccesoPorCodigoGlobal({
+            rawInput,
+            limpioInput,
+            soloNumeros,
+            clubPreferido
+        });
+
+        if (!match) {
+            return res.status(404).json({ ok: false, mensaje: 'Código inválido o inactivo.' });
         }
 
-        for (const estadoClub of listaClubes) {
-            const lic = estadoClub.licenciaConfig || {};
-            const bloqueado = lic.estadoServicio === 'suspendido' || estaDemoVencida(lic);
+        const { estadoClub, bloqueado } = match;
 
-            const pacs = Array.isArray(estadoClub.consultorio?.pacientes) ? estadoClub.consultorio.pacientes : [];
-            const pacHit = pacs.find(p => {
-                if (!p) return false;
-                const codP = String(p.codigoAcceso || `PAC-${p.id}`).toUpperCase();
-                const codPLimpio = codP.replace(/[^A-Z0-9]/g, '');
-                const dniP = String(p.dni || '').replace(/\D/g, '');
-                return codP === rawInput || codPLimpio === limpioInput || (soloNumeros.length >= 7 && dniP === soloNumeros);
-            });
-            if (pacHit) {
-                if (bloqueado) {
-                    return res.status(403).json({ ok: false, suspendido: true, mensaje: '⏳ El período de prueba de este consultorio finalizó. Consultá con tu profesional.' });
-                }
-                const bioEnrollToken = firmarTokenInterno({
-                    proposito: 'bio_enroll',
-                    rol: 'usuario',
-                    esPacienteConsultorio: true,
-                    claveClub: estadoClub.claveClub,
-                    personaId: String(pacHit.id),
-                    nombre: pacHit.nombreCompleto || `${pacHit.nombre || ''} ${pacHit.apellido || ''}`.trim() || 'Paciente'
-                });
-                return res.json({
-                    ok: true,
-                    esPacienteConsultorio: true,
-                    claveClub: estadoClub.claveClub,
-                    bioEnrollToken,
-                    paciente: pacHit,
-                    estado: sanitizarEstadoParaRespuesta(estadoClub)
-                });
+        if (match.tipo === 'paciente') {
+            if (bloqueado) {
+                return res.status(403).json({ ok: false, suspendido: true, mensaje: '⏳ El período de prueba de este consultorio finalizó. Consultá con tu profesional.' });
             }
-
-            const siglaClub = String(lic.siglaCodigo || 'CDM').toUpperCase();
-            const encontrado = (estadoClub.personas || []).find(p => {
-                if (!p || !p.activo || !p.codigoAcceso) return false;
-                const codCompleto = String(p.codigoAcceso).toUpperCase();
-                const codLimpio = codCompleto.replace(/[^A-Z0-9]/g, '');
-                const soloSufijo = codCompleto.replace(`${siglaClub}-`, '').replace('CDM-', '');
-                return codCompleto === rawInput || codLimpio === limpioInput || soloSufijo === rawInput;
+            const pacHit = match.paciente;
+            const bioEnrollToken = firmarTokenInterno({
+                proposito: 'bio_enroll',
+                rol: 'usuario',
+                esPacienteConsultorio: true,
+                claveClub: estadoClub.claveClub,
+                personaId: String(pacHit.id),
+                nombre: pacHit.nombreCompleto || `${pacHit.nombre || ''} ${pacHit.apellido || ''}`.trim() || 'Paciente'
             });
-            if (encontrado) {
-                if (bloqueado) {
-                    return res.status(403).json({ ok: false, suspendido: true, mensaje: '⏳ El período de prueba de esta institución finalizó. Consultá con la administración.' });
-                }
-                const bioEnrollToken = firmarTokenInterno({
-                    proposito: 'bio_enroll',
-                    rol: 'usuario',
-                    esPacienteConsultorio: false,
-                    claveClub: estadoClub.claveClub,
-                    personaId: String(encontrado.id),
-                    nombre: `${encontrado.nombre || ''} ${encontrado.apellido || ''}`.trim()
-                });
-                return res.json({
-                    ok: true,
-                    esPacienteConsultorio: false,
-                    claveClub: estadoClub.claveClub,
-                    bioEnrollToken,
-                    persona: encontrado,
-                    estado: sanitizarEstadoParaRespuesta(estadoClub)
-                });
-            }
+            return res.json({
+                ok: true,
+                esPacienteConsultorio: true,
+                claveClub: estadoClub.claveClub,
+                bioEnrollToken,
+                paciente: pacHit,
+                estado: sanitizarEstadoParaRespuesta(estadoClub)
+            });
         }
 
-        return res.status(404).json({ ok: false, mensaje: 'Código inválido o inactivo.' });
+        if (bloqueado) {
+            return res.status(403).json({ ok: false, suspendido: true, mensaje: '⏳ El período de prueba de esta institución finalizó. Consultá con la administración.' });
+        }
+        const encontrado = match.persona;
+        const bioEnrollToken = firmarTokenInterno({
+            proposito: 'bio_enroll',
+            rol: 'usuario',
+            esPacienteConsultorio: false,
+            claveClub: estadoClub.claveClub,
+            personaId: String(encontrado.id),
+            nombre: `${encontrado.nombre || ''} ${encontrado.apellido || ''}`.trim()
+        });
+        return res.json({
+            ok: true,
+            esPacienteConsultorio: false,
+            claveClub: estadoClub.claveClub,
+            bioEnrollToken,
+            persona: encontrado,
+            estado: sanitizarEstadoParaRespuesta(estadoClub)
+        });
     } catch (err) {
         res.status(500).json({ ok: false, error: err.message });
     }
@@ -1742,56 +2079,74 @@ async function enviarPlantillaWhatsAppMeta({ telefono, pacienteNombre, especiali
     return resp.ok;
 }
 
+async function procesarRecordatoriosClub(club, ahoraMs) {
+    const lic = club.licenciaConfig || {};
+    const autoOn = Boolean(lic.whatsappAuto24h || lic.funciones?.general?.whatsappAuto24h);
+    if (!autoOn) return;
+    if (lic.estadoServicio === 'suspendido' || estaDemoVencida(lic)) return;
+
+    const turnos = club.consultorio?.turnos || [];
+    const pacientes = club.consultorio?.pacientes || [];
+    let huboCambios = false;
+
+    for (const t of turnos) {
+        if (!t || t.estado === 'cancelado' || t.estado === 'atendido' || t.aviso24hEnviado) continue;
+        if (!t.fecha || !/^\d{4}-\d{2}-\d{2}$/.test(t.fecha)) continue;
+
+        const [y, m, d] = t.fecha.split('-').map(Number);
+        const [hh, mm] = String(t.hora || '09:00').split(':').map(Number);
+        const turnoMs = Date.UTC(y, m - 1, d, (isNaN(hh) ? 9 : hh) + 3, isNaN(mm) ? 0 : mm, 0);
+        const diffHoras = (turnoMs - ahoraMs) / 3600000;
+
+        if (diffHoras >= 2 && diffHoras <= 24.5) {
+            const pac = pacientes.find(p => Number(p.id) === Number(t.pacienteId));
+            const tel = t.whatsapp || pac?.whatsapp || '';
+            if (!tel) continue;
+
+            const ok = await enviarPlantillaWhatsAppMeta({
+                telefono: tel,
+                pacienteNombre: t.pacienteNombre,
+                especialidad: t.especialidad,
+                fechaTxt: formatearFechaAR(t.fecha),
+                hora: t.hora,
+                institucion: lic.nombreEntidad || 'Consultorio'
+            });
+
+            if (ok) {
+                t.aviso24hEnviado = true;
+                t.aviso24hModo = 'auto';
+                t.aviso24hFecha = new Date().toISOString();
+                huboCambios = true;
+            }
+        }
+    }
+
+    if (huboCambios) {
+        club.forzarConsultorio = true;
+        await guardarEstadoMaestroClub(club, club.claveClub);
+    }
+}
+
 async function procesarRecordatoriosAutomaticos24h() {
     if (!WHATSAPP_TOKEN || !WHATSAPP_PHONE_NUMBER_ID) return;
     try {
-        const todos = await obtenerTodosLosClubes();
         const ahoraMs = Date.now();
-
-        for (const club of Object.values(todos)) {
-            const lic = club.licenciaConfig || {};
-            const autoOn = Boolean(lic.whatsappAuto24h || lic.funciones?.general?.whatsappAuto24h);
-            if (!autoOn) continue;
-            if (lic.estadoServicio === 'suspendido' || estaDemoVencida(lic)) continue;
-
-            const turnos = club.consultorio?.turnos || [];
-            const pacientes = club.consultorio?.pacientes || [];
-            let huboCambios = false;
-
-            for (const t of turnos) {
-                if (!t || t.estado === 'cancelado' || t.estado === 'atendido' || t.aviso24hEnviado) continue;
-                if (!t.fecha || !/^\d{4}-\d{2}-\d{2}$/.test(t.fecha)) continue;
-
-                const [y, m, d] = t.fecha.split('-').map(Number);
-                const [hh, mm] = String(t.hora || '09:00').split(':').map(Number);
-                const turnoMs = Date.UTC(y, m - 1, d, (isNaN(hh) ? 9 : hh) + 3, isNaN(mm) ? 0 : mm, 0);
-                const diffHoras = (turnoMs - ahoraMs) / 3600000;
-
-                if (diffHoras >= 2 && diffHoras <= 24.5) {
-                    const pac = pacientes.find(p => Number(p.id) === Number(t.pacienteId));
-                    const tel = t.whatsapp || pac?.whatsapp || '';
-                    if (!tel) continue;
-
-                    const ok = await enviarPlantillaWhatsAppMeta({
-                        telefono: tel,
-                        pacienteNombre: t.pacienteNombre,
-                        especialidad: t.especialidad,
-                        fechaTxt: formatearFechaAR(t.fecha),
-                        hora: t.hora,
-                        institucion: lic.nombreEntidad || 'Consultorio'
-                    });
-
-                    if (ok) {
-                        t.aviso24hEnviado = true;
-                        t.aviso24hModo = 'auto';
-                        t.aviso24hFecha = new Date().toISOString();
-                        huboCambios = true;
-                    }
-                }
+        if (await asegurarConexionMongo()) {
+            const filtroWa = {
+                $or: [
+                    { 'licenciaConfig.whatsappAuto24h': true },
+                    { 'licenciaConfig.funciones.general.whatsappAuto24h': true }
+                ],
+                'licenciaConfig.estadoServicio': { $ne: 'suspendido' }
+            };
+            const cursor = CdmStateModel.find(filtroWa).lean().cursor();
+            for await (const club of cursor) {
+                await procesarRecordatoriosClub(club, ahoraMs);
             }
-
-            if (huboCambios) {
-                await guardarEstadoMaestroClub(club, club.claveClub);
+        } else {
+            const mapa = leerMapaClubesDesdeDisco();
+            for (const club of Object.values(mapa)) {
+                await procesarRecordatoriosClub(club, ahoraMs);
             }
         }
     } catch (err) {

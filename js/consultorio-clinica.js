@@ -959,9 +959,9 @@
         renderSuiteClinicaModal(db, p);
     };
 
-    // =====================================================================
+    /// =====================================================================
     // 6. PERFIL NUTRICIÓN PRO: ANTROPOMETRÍA COMPARATIVA + TMB/GET/MACROS
-    //    + ISAK/SOMATOCARTA SVG + PLANTILLAS Y EQUIVALENCIAS
+    //    + ISAK/SOMATOCARTA SVG + PLANTILLAS (NUBE) Y EQUIVALENCIAS
     // =====================================================================
     const PLANTILLAS_NUTRI_BASE = [
         {
@@ -1016,14 +1016,41 @@
     }
 
     function obtenerPlantillasNutriCustom() {
+        const keyLocal = obtenerClavePlantillasNutri();
+        let locales = [];
         try {
-            const arr = JSON.parse(localStorage.getItem(obtenerClavePlantillasNutri()) || "[]");
-            return Array.isArray(arr) ? arr : [];
-        } catch { return []; }
+            const arr = JSON.parse(localStorage.getItem(keyLocal) || "[]");
+            if (Array.isArray(arr)) locales = arr;
+        } catch {}
+
+        if (typeof obtenerDatosConsultorioCDM === "function") {
+            const db = obtenerDatosConsultorioCDM();
+            if (db) {
+                if (!db.configNutricion || typeof db.configNutricion !== "object") db.configNutricion = {};
+                if (Array.isArray(db.configNutricion.plantillasPlanNutri)) {
+                    return [...db.configNutricion.plantillasPlanNutri];
+                }
+                if (locales.length > 0) {
+                    db.configNutricion.plantillasPlanNutri = [...locales];
+                    if (typeof guardarDatosConsultorioCDM === "function") guardarDatosConsultorioCDM(db);
+                    return [...locales];
+                }
+            }
+        }
+        return [...locales];
     }
 
     function guardarPlantillasNutriCustom(arr) {
-        try { localStorage.setItem(obtenerClavePlantillasNutri(), JSON.stringify(arr)); } catch {}
+        const lista = Array.isArray(arr) ? arr : [];
+        try { localStorage.setItem(obtenerClavePlantillasNutri(), JSON.stringify(lista)); } catch {}
+        if (typeof obtenerDatosConsultorioCDM === "function" && typeof guardarDatosConsultorioCDM === "function") {
+            const db = obtenerDatosConsultorioCDM();
+            if (db) {
+                if (!db.configNutricion || typeof db.configNutricion !== "object") db.configNutricion = {};
+                db.configNutricion.plantillasPlanNutri = [...lista];
+                guardarDatosConsultorioCDM(db);
+            }
+        }
     }
 
     function formatearDiffNutriHTML({ actual, anterior, unidad = "", idealBajar = true, pesoAct = null, pesoAnt = null, esPctDePeso = false }) {
@@ -1923,10 +1950,8 @@
         return `
             <svg viewBox="0 0 320 265" style="width:100%; max-width:340px; height:auto; display:block;">
                 <rect x="0" y="0" width="320" height="265" rx="12" fill="#f8fafc"/>
-                <!-- Ejes de referencia -->
                 <line x1="160" y1="22" x2="160" y2="246" stroke="#cbd5e1" stroke-dasharray="3 3" stroke-width="1"/>
                 <line x1="22" y1="${orig.py}" x2="298" y2="${orig.py}" stroke="#cbd5e1" stroke-dasharray="3 3" stroke-width="1"/>
-                <!-- Triángulo curvo de Somatocarta -->
                 <path d="M ${vM.px} ${vM.py} Q 72 110 ${vEn.px} ${vEn.py} Q 160 252 ${vEc.px} ${vEc.py} Q 248 110 ${vM.px} ${vM.py} Z"
                     fill="rgba(22, 163, 74, 0.08)" stroke="#16a34a" stroke-width="2"/>
                 <line x1="${vM.px}" y1="${vM.py}" x2="${orig.px}" y2="${orig.py}" stroke="#94a3b8" stroke-dasharray="2 3" stroke-width="1"/>
@@ -2358,7 +2383,6 @@
         guardarDatosConsultorioCDM(db);
         if (typeof mostrarToast === "function") mostrarToast("📋 Hábitos nutricionales guardados.");
     };
-
     // =====================================================================
     // 7. PERFIL FÍSICO (KINE / QUIRO / TRAUMA): SESIONES EVA + ATLAS HD + EVAL. FÍSICA
     // =====================================================================
@@ -3601,21 +3625,44 @@
 
     function leerPdfDataUrl12(file) {
         return new Promise((resolve, reject) => {
-            if (file.size > 2.2 * 1024 * 1024) {
-                reject(new Error("El PDF supera los 2 MB. Comprimilo o pegá un link de Drive para no ralentizar la ficha."));
+            const limiteMB = window.location.protocol === "file:" ? 1.5 : 5;
+            if (file.size > (limiteMB + 0.2) * 1024 * 1024) {
+                reject(new Error(`El archivo supera los ${limiteMB} MB. Comprimilo o pegá un link de Drive.`));
                 return;
             }
             const reader = new FileReader();
-            reader.onerror = () => reject(new Error("No se pudo leer el PDF."));
+            reader.onerror = () => reject(new Error("No se pudo leer el archivo."));
             reader.onload = (ev) => resolve(ev.target.result);
             reader.readAsDataURL(file);
         });
     }
 
+    async function subirArchivoAlServidor12({ pacienteId, nombre, dataUrl }) {
+        if (window.location.protocol === "file:") return null;
+        const claveClub = typeof obtenerClaveClubActivoCDM === "function"
+            ? obtenerClaveClubActivoCDM()
+            : (sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
+        const resp = await fetch("/api/cdm/archivos", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ claveClub, pacienteId, nombre, dataUrl })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+            throw new Error(data.error || "No se pudo subir el archivo al servidor.");
+        }
+        return data; // { archivoId, url, nombre }
+    }
+
     window.verArchivoEstudioNuevaPestana12 = function (idEst) {
         const { p } = obtenerDBYPac12();
         const es = (p?.estudios || []).find(x => Number(x.id) === Number(idEst));
-        if (!es || !es.archivoDataUrl) return;
+        if (!es) return;
+        if (es.archivoUrl) {
+            window.open(es.archivoUrl, "_blank");
+            return;
+        }
+        if (!es.archivoDataUrl) return;
         try {
             const [meta, b64] = es.archivoDataUrl.split(",");
             const mime = (meta.match(/data:([^;]+);/) || [])[1] || "application/octet-stream";
@@ -3641,18 +3688,30 @@
         const nota = (document.getElementById("clEstNota")?.value || "").trim();
         const file = document.getElementById("clEstArchivo12")?.files?.[0] || null;
 
+        let archivoId = "";
+        let archivoUrl = "";
         let archivoDataUrl = "";
         let archivoNombre = "";
 
         if (file) {
             try {
-                toast12("⏳ Procesando archivo...");
-                if (file.type.startsWith("image/")) {
-                    archivoDataUrl = await comprimirImagenDataUrl12(file);
-                } else {
-                    archivoDataUrl = await leerPdfDataUrl12(file);
-                }
+                toast12("⏳ Subiendo archivo a la nube...");
+                const dataUrlTemp = file.type.startsWith("image/")
+                    ? await comprimirImagenDataUrl12(file)
+                    : await leerPdfDataUrl12(file);
                 archivoNombre = file.name;
+
+                if (window.location.protocol !== "file:") {
+                    const subido = await subirArchivoAlServidor12({
+                        pacienteId: p.id,
+                        nombre: file.name,
+                        dataUrl: dataUrlTemp
+                    });
+                    archivoId = subido.archivoId;
+                    archivoUrl = subido.url;
+                } else {
+                    archivoDataUrl = dataUrlTemp;
+                }
             } catch (err) {
                 alert("⚠️ " + err.message);
                 return;
@@ -3663,13 +3722,78 @@
         p.estudios.unshift({
             id: Date.now(),
             titulo, fecha, url, nota,
-            archivoDataUrl, archivoNombre,
+            archivoId, archivoUrl, archivoDataUrl, archivoNombre,
             subidoPor: "profesional"
         });
         guardarDatosConsultorioCDM(db);
-        toast12(archivoDataUrl ? `📎 Estudio "${titulo}" guardado con archivo adjunto.` : "📄 Estudio archivado.");
+        toast12((archivoUrl || archivoDataUrl) ? `📎 Estudio "${titulo}" guardado en la nube.` : "📄 Estudio archivado.");
         window.cambiarTabSuiteClinica("documentos");
     };
+
+    // Al borrar un estudio, liberar también su archivo binario en MongoDB
+    if (typeof window.eliminarEstudioPaciente === "function" && !window.__cdmHookDelEst12) {
+        window.__cdmHookDelEst12 = true;
+        const _origDelEst12 = window.eliminarEstudioPaciente;
+        window.eliminarEstudioPaciente = function (idE) {
+            const { p } = obtenerDBYPac12();
+            const target = (p?.estudios || []).find(x => Number(x.id) === Number(idE));
+            if (target?.archivoId && window.location.protocol !== "file:") {
+                fetch(`/api/cdm/archivos/${encodeURIComponent(target.archivoId)}`, { method: "DELETE" }).catch(() => {});
+            }
+            return _origDelEst12.apply(this, arguments);
+        };
+    }
+
+    function inyectarUploaderEnDocumentos12(modal) {
+        const formEst = modal.querySelector('form[onsubmit*="guardarEstudioPaciente"]');
+        if (formEst && !formEst.querySelector("#clEstArchivo12")) {
+            const urlField = formEst.querySelector("#clEstUrl")?.closest(".field");
+            const box = document.createElement("div");
+            box.className = "np12-file-drop";
+            box.innerHTML = `
+                <div style="min-width:0; flex:1;">
+                    <strong style="display:block; color:var(--ink-900);">📎 Adjuntar PDF o Foto desde PC / Celular</strong>
+                    <small id="clEstArchivoLbl12" style="color:var(--ink-500);">Fotos optimizadas • PDF hasta 5 MB en la nube</small>
+                </div>
+                <label class="btn btn-primary btn-sm" style="cursor:pointer; margin:0; flex-shrink:0;">
+                    <i class="ri-upload-2-line"></i> Elegir archivo
+                    <input type="file" id="clEstArchivo12" accept="image/*,.pdf" style="display:none;"
+                        onchange="const f=this.files?.[0]; const l=document.getElementById('clEstArchivoLbl12'); if(l) l.textContent=f ? ('✅ ' + f.name + ' (' + Math.round(f.size/1024) + ' KB)') : 'Fotos optimizadas • PDF hasta 5 MB en la nube'; const t=document.getElementById('clEstTit'); if(f && t && !t.value) t.value=f.name.replace(/\\.[^.]+$/, '');">
+                </label>
+            `;
+            if (urlField) urlField.insertAdjacentElement("beforebegin", box);
+            else formEst.prepend(box);
+        }
+
+        const { p } = obtenerDBYPac12();
+        if (!p || !Array.isArray(p.estudios)) return;
+        modal.querySelectorAll('button[onclick*="eliminarEstudioPaciente("]').forEach(btnDel => {
+            const wrap = btnDel.parentElement;
+            if (!wrap || wrap.querySelector(".btn-ver-est12")) return;
+            const mId = btnDel.getAttribute("onclick")?.match(/\((\d+)\)/);
+            if (!mId) return;
+            const es = p.estudios.find(x => Number(x.id) === Number(mId[1]));
+            if (!es || (!es.archivoUrl && !es.archivoDataUrl)) return;
+
+            if (es.archivoUrl) {
+                const aDown = document.createElement("a");
+                aDown.href = `${es.archivoUrl}?download=1`;
+                aDown.download = es.archivoNombre || es.titulo || "archivo";
+                aDown.className = "btn btn-primary btn-sm";
+                aDown.style.cssText = "min-height:24px; font-size:0.7rem;";
+                aDown.textContent = "Bajar";
+                wrap.prepend(aDown);
+            }
+
+            const bVer = document.createElement("button");
+            bVer.type = "button";
+            bVer.className = "btn btn-ok btn-sm btn-ver-est12";
+            bVer.style.cssText = "min-height:24px; font-size:0.7rem;";
+            bVer.textContent = "👁️ Ver";
+            bVer.onclick = () => verArchivoEstudioNuevaPestana12(es.id);
+            wrap.prepend(bVer);
+        });
+    }
 
     function inyectarUploaderEnDocumentos12(modal) {
         const formEst = modal.querySelector('form[onsubmit*="guardarEstudioPaciente"]');
