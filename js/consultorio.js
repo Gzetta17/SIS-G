@@ -4442,11 +4442,7 @@ function limpiarTodoElSistema() {
             excedidoMes, excedidoAnio, alertaBaja
         };
     };
-
-    // =====================================================================
-    // 2. MOTOR FINANCIERO POR SESIÓN + RECONSTRUCCIÓN ATÓMICA DE CAJA
-    // =====================================================================
-   function analizarFinanzasTurno17(db, t) {
+    function analizarFinanzasTurno17(db, t) {
         const mut = resolverMutual17(db, t.mutualId, t.especialidad);
         const pac = t.pacienteId ? (db.pacientes || []).find(p => Number(p.id) === Number(t.pacienteId)) : null;
         const esPart = Boolean(mut?.esParticular) || (Number(t.valorParticular || 0) > 0 && Number(t.valorMutual || 0) === 0);
@@ -4472,7 +4468,6 @@ function limpiarTodoElSistema() {
         const osCobrada = !esSinCargo && valOSBruto > 0 && Boolean(t.mutualCobrada);
         const tokenEntregado = Boolean(t.tokenEntregado || (t.token && String(t.token).trim()));
 
-        // Prioriza la regla individual del paciente por sobre la mutual
         const reglaToken = obtenerReglaTokenPaciente17(db, pac, mut);
         const requiereToken = !esPart && reglaToken.clave !== "sin_token";
 
@@ -4498,6 +4493,87 @@ function limpiarTodoElSistema() {
             totalCobradoReal: cobradoConsultorio + cobradoOSNeto,
             totalPendienteReal: pendConsultorio + pendOSNeto
         };
+    }
+
+    // =====================================================================
+    // 2. MOTOR FINANCIERO POR SESIÓN + RECONSTRUCCIÓN ATÓMICA DE CAJA
+    // =====================================================================
+   function claveFinanzasCaja17() {
+        const club = typeof obtenerClaveClubActivoCDM === "function"
+            ? obtenerClaveClubActivoCDM()
+            : (sessionStorage.getItem("cdm_club_activo_id_v1") || "cdm_adelia_maria_principal");
+        return `cdm_finanzas_unif_v35_${club}`;
+    }
+
+    window.reconstruirAsientosConsultorioEnCaja17 = function () {
+        try {
+            if (typeof window.esModoGabineteClubGym18 === "function" && window.esModoGabineteClubGym18()) return;
+            const db = obtenerDatosConsultorioCDM();
+            if (!db || !Array.isArray(db.turnos)) return;
+
+            const kFin = claveFinanzasCaja17();
+            let movs = [];
+            try { movs = JSON.parse(localStorage.getItem(kFin) || "[]") || []; } catch { movs = []; }
+            if (!Array.isArray(movs)) movs = [];
+
+            const manuales = movs.filter(m => m && m.origen !== "consultorio_auto");
+            const autos = [];
+
+            db.turnos.forEach(t => {
+                if (!t || t.estado === "cancelado") return;
+                const f = analizarFinanzasTurno17(db, t);
+                if (f.esSinCargo) return;
+
+                if (f.cosegCobrado && f.montoConsultorio > 0) {
+                    autos.push({
+                        id: `cons_cos_${t.id}`,
+                        origen: "consultorio_auto",
+                        turnoId: t.id,
+                        tipo: "ingreso",
+                        fecha: t.fechaPagoCoseguro || t.fecha || hoy17(),
+                        categoria: f.esPart ? `Consulta Particular (${t.especialidad})` : `Coseguro ${f.mut?.nombre || t.mutualNombre || "OS"} (${t.especialidad})`,
+                        descripcion: `${t.pacienteNombre} — ${f.esPart ? "Sesión Particular" : "Coseguro"} (${t.fecha})`,
+                        medio: t.medioPagoCoseguro || "Efectivo",
+                        monto: f.montoConsultorio
+                    });
+                }
+                if (!f.esPart && f.osCobrada && f.valOSNeto > 0) {
+                    autos.push({
+                        id: `cons_os_${t.id}`,
+                        origen: "consultorio_auto",
+                        turnoId: t.id,
+                        tipo: "ingreso",
+                        fecha: t.fechaPagoMutual || hoy17(),
+                        categoria: `Obra Social ${f.mut?.nombre || t.mutualNombre || ""} (${t.especialidad})`,
+                        descripcion: `${t.pacienteNombre} — ${t.liquidacionRef || "Liquidación OS"} (Trab: ${t.fecha}${f.descPct > 0 ? `, -${f.descPct}% Col.` : ""})`,
+                        medio: t.medioPagoMutual || "Transferencia",
+                        monto: f.valOSNeto
+                    });
+                }
+            });
+
+            const nuevos = [...autos, ...manuales].sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+            const strNew = JSON.stringify(nuevos);
+            if (JSON.stringify(movs) !== strNew) {
+                localStorage.setItem(kFin, strNew);
+                if (typeof window.guardarMovimientosFinanzasCDM === "function") {
+                    window.guardarMovimientosFinanzasCDM(nuevos);
+                } else if (window.location.protocol !== "file:") {
+                    const clave = typeof obtenerClaveClubActivoCDM === "function" ? obtenerClaveClubActivoCDM() : "cdm_adelia_maria_principal";
+                    fetch("/api/cdm/finanzas", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ claveClub: clave, movimientos: nuevos })
+                    }).catch(() => {});
+                }
+            }
+        } catch (err) {
+            console.warn("Aviso sincronizando caja consultorio:", err);
+        }
+    };
+
+    function sincronizarCajaDesdeTurno17() {
+        window.reconstruirAsientosConsultorioEnCaja17();
     }
     // =====================================================================
     // 3. ESTILOS COMPACTOS PARA OBRAS SOCIALES, CUPOS Y COBRANZAS
@@ -5762,85 +5838,6 @@ function limpiarTodoElSistema() {
             </div>
         `;
     }
-    function renderCobSubMutuales17(cont, db, regs) {
-        if (!regs.length) {
-            cont.innerHTML = `<div class="empty-box" style="padding:1.25rem;">Sin prestaciones para agrupar por mutual y mes de trabajo.</div>`;
-            return;
-        }
-        const mapa = new Map();
-        regs.forEach(t => {
-            const f = analizarFinanzasTurno17(db, t);
-            const mutId = f.mut?.id || t.mutualId || "part";
-            const k = `${mutId}__${f.mesTrabajo}`;
-            if (!mapa.has(k)) {
-                mapa.set(k, {
-                    mutId, mut: f.mut,
-                    nombreMut: f.mut?.nombre || t.mutualNombre || "Particular",
-                    esPart: f.esPart, mesTrabajo: f.mesTrabajo,
-                    sesiones: 0, sinTok: 0, brutoOS: 0, descCol: 0,
-                    netoOSCobrado: 0, netoOSPend: 0, cosegPend: 0, sesPendOS: 0,
-                    esp: t.especialidad
-                });
-            }
-            const g = mapa.get(k);
-            g.sesiones++;
-            if (f.faltaToken) g.sinTok++;
-            g.brutoOS += f.valOSBruto;
-            g.descCol += f.descMonto;
-            g.netoOSCobrado += f.cobradoOSNeto;
-            g.netoOSPend += f.pendOSNeto;
-            g.cosegPend += f.pendConsultorio;
-            if (f.faltaOS) g.sesPendOS++;
-        });
-
-        const lista = Array.from(mapa.values()).sort((a, b) => b.mesTrabajo.localeCompare(a.mesTrabajo) || b.netoOSPend - a.netoOSPend);
-
-        cont.innerHTML = `
-            <div class="table-wrap">
-                <table class="app-table" style="font-size:0.79rem;">
-                    <thead>
-                        <tr>
-                            <th>Obra Social / Regla</th>
-                            <th>Mes Trabajado</th>
-                            <th>Sesiones</th>
-                            <th>Bruto OS / Desc. Col.</th>
-                            <th>OS Cobrado (Neto)</th>
-                            <th>Falta Cobrar OS</th>
-                            <th style="text-align:right;">Acción</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${lista.map(g => `
-                            <tr>
-                                <td>
-                                    <strong>${esc17(g.nombreMut)}</strong>
-                                    ${!g.esPart && g.mut ? `<br><small style="color:var(--ink-500);">📤 ${esc17(labelFrecPres17(g.mut.frecuenciaPresentacion))} • 💰 ${esc17(labelLiqMes17(g.mut.liquidacionesMes))}</small>` : ""}
-                                </td>
-                                <td><span class="badge badge-celeste">${esc17(formatearMesYM17(g.mesTrabajo))}</span></td>
-                                <td><b>${g.sesiones}</b>${g.sinTok ? ` <span class="badge badge-danger" style="font-size:0.65rem;">-${g.sinTok} tok</span>` : ""}</td>
-                                <td>${g.esPart ? "Particular" : `<b>${fmt17(g.brutoOS)}</b><br><small style="color:#b91c1c;">Col: -${fmt17(g.descCol)}</small>`}</td>
-                                <td style="color:#059669; font-weight:800;">${fmt17(g.netoOSCobrado)}</td>
-                                <td>
-                                    ${g.netoOSPend > 0
-                                        ? `<span class="badge badge-danger">${fmt17(g.netoOSPend)} (${g.sesPendOS})</span>`
-                                        : `<span class="badge badge-ok">Cobrado ✓</span>`}
-                                    ${g.cosegPend > 0 ? `<small style="display:block; color:#b45309; margin-top:2px;">+ Coseg/Part: ${fmt17(g.cosegPend)}</small>` : ""}
-                                </td>
-                                <td style="text-align:right;">
-                                    ${!g.esPart && g.sesPendOS > 0 ? `
-                                        <button type="button" class="btn btn-ok btn-sm"
-                                            onclick="abrirModalLiquidacionMasiva17('${escJs17(g.esp)}', '${escJs17(g.mutId)}', '${escJs17(g.mesTrabajo)}')">
-                                            💰 Liquidar
-                                        </button>
-                                    ` : `<span style="color:var(--ink-400); font-size:0.74rem;">—</span>`}
-                                </td>
-                            </tr>
-                        `).join("")}
-                    </tbody>
-                </table>
-            </div>
-        `;
-    }
 
     // NUEVA SUB-VISTA: HISTORIAL DE LIQUIDACIONES COBRADAS (AGRUPADAS POR FECHA DE PAGO Y MUTUAL)
     function renderCobSubLiquidaciones17(cont, db, regs) {
@@ -6283,124 +6280,6 @@ function limpiarTodoElSistema() {
         `;
         modal.classList.remove("hidden");
         dcRecalcModal17();
-    };
-
-    window.guardarDetalleCobroTurno17 = function (e, idTurno) {
-        e.preventDefault();
-        const db = obtenerDatosConsultorioCDM();
-        const t = (db.turnos || []).find(x => Number(x.id) === Number(idTurno));
-        if (!t) return;
-
-        const sinCargo = Boolean(document.getElementById("dcSinCargo")?.checked);
-        const mutId = document.getElementById("dcMutId")?.value || t.mutualId;
-        const mut = resolverMutual17(db, mutId, t.especialidad);
-        const esPart = !mut || mut.esParticular;
-
-        t.mutualId = mutId;
-        t.mutualNombre = mut ? mut.nombre : "Particular";
-        t.sinCargo = sinCargo;
-
-        if (sinCargo) {
-            t.valorParticular = 0;
-            t.coseguro = 0;
-            t.valorMutual = 0;
-            t.coseguroCobrado = false;
-            t.mutualCobrada = false;
-        } else if (esPart) {
-            const valPart = Math.max(0, Number(document.getElementById("dcValPart")?.value) || 0);
-            const cobPart = Boolean(document.getElementById("dcPartCob")?.checked);
-            if (cobPart && valPart <= 0) {
-                alert("⚠️ Para marcar la sesión como cobrada primero ingresá un precio mayor a $0 (o tildá 'Sesión sin cargo').");
-                return;
-            }
-            t.valorParticular = valPart;
-            t.coseguro = 0;
-            t.valorMutual = 0;
-            t.coseguroCobrado = cobPart;
-            t.mutualCobrada = false;
-            t.fechaPagoCoseguro = document.getElementById("dcPartFec")?.value || t.fecha || hoy17();
-            t.medioPagoCoseguro = document.getElementById("dcPartMed")?.value || "Efectivo";
-        } else {
-            const valCoseg = Math.max(0, Number(document.getElementById("dcValCoseg")?.value) || 0);
-            const valOS = Math.max(0, Number(document.getElementById("dcValOS")?.value) || 0);
-            const cobCos = Boolean(document.getElementById("dcCosCob")?.checked);
-            const cobOS = Boolean(document.getElementById("dcOsCob")?.checked);
-
-            if (cobCos && valCoseg <= 0) {
-                alert("⚠️ Para marcar el coseguro como cobrado ingresá un monto de coseguro mayor a $0.");
-                return;
-            }
-            if (cobOS && valOS <= 0) {
-                alert("⚠️ Para marcar la Obra Social como cobrada ingresá un valor de Obra Social mayor a $0.");
-                return;
-            }
-
-            t.valorParticular = 0;
-            t.coseguro = valCoseg;
-            t.valorMutual = valOS;
-            t.coseguroCobrado = cobCos;
-            t.fechaPagoCoseguro = document.getElementById("dcCosFec")?.value || t.fecha || hoy17();
-            t.medioPagoCoseguro = document.getElementById("dcCosMed")?.value || "Efectivo";
-
-            t.mutualCobrada = cobOS;
-            t.fechaPagoMutual = document.getElementById("dcOsFec")?.value || hoy17();
-            t.mesCobroMutual = t.fechaPagoMutual.slice(0, 7);
-            t.liquidacionRef = document.getElementById("dcOsLiq")?.value || TIPOS_LIQ_PAGO[0];
-            t.descuentoColegioPct = Math.max(0, Math.min(50, parseFloat(document.getElementById("dcOsPct")?.value) || 0));
-            t.medioPagoMutual = document.getElementById("dcOsMed")?.value || "Transferencia";
-
-            t.token = (document.getElementById("dcTok")?.value || "").trim();
-            if (t.token) t.tokenEntregado = true;
-            t.presentado = Boolean(document.getElementById("dcPres")?.checked);
-            t.mesPresentacion = document.getElementById("dcMesPres")?.value || "";
-        }
-
-        guardarDatosConsultorioCDM(db);
-        sincronizarCajaDesdeTurno17(db, t);
-        cerrarModalConsultorioCDM();
-
-        const finPost = analizarFinanzasTurno17(db, t);
-        if (finPost.sinPrecio) {
-            toast17("⚠️ Guardado sin precio todavía (figura como 'Sin precio').");
-        } else if (finPost.completo) {
-            toast17("✅ Cobro guardado y sincronizado con Caja.");
-        } else {
-            toast17(`💾 Precios guardados. Pendiente de cobro: ${fmt17(finPost.totalPendienteReal)}.`);
-        }
-        refrescarVistasCobranza17();
-    };
-
-    window.guardarDetalleCobroTurno17 = function (e, idTurno) {
-        e.preventDefault();
-        const db = obtenerDatosConsultorioCDM();
-        const t = (db.turnos || []).find(x => Number(x.id) === Number(idTurno));
-        if (!t) return;
-
-        if (document.getElementById("dcTok")) {
-            t.token = document.getElementById("dcTok").value.trim();
-            if (t.token) t.tokenEntregado = true;
-            t.presentado = Boolean(document.getElementById("dcPres")?.checked);
-            t.mesPresentacion = document.getElementById("dcMesPres")?.value || "";
-        }
-        if (document.getElementById("dcCosCob")) {
-            t.coseguroCobrado = Boolean(document.getElementById("dcCosCob").checked);
-            t.fechaPagoCoseguro = document.getElementById("dcCosFec")?.value || hoy17();
-            t.medioPagoCoseguro = document.getElementById("dcCosMed")?.value || "Efectivo";
-        }
-        if (document.getElementById("dcOsCob")) {
-            t.mutualCobrada = Boolean(document.getElementById("dcOsCob").checked);
-            t.fechaPagoMutual = document.getElementById("dcOsFec")?.value || hoy17();
-            t.mesCobroMutual = t.fechaPagoMutual.slice(0, 7);
-            t.liquidacionRef = document.getElementById("dcOsLiq")?.value || TIPOS_LIQ_PAGO[0];
-            t.descuentoColegioPct = parseFloat(document.getElementById("dcOsPct")?.value) || 0;
-            t.medioPagoMutual = document.getElementById("dcOsMed")?.value || "Transferencia";
-        }
-
-        guardarDatosConsultorioCDM(db);
-        sincronizarCajaDesdeTurno17(db, t);
-        cerrarModalConsultorioCDM();
-        toast17("💾 Detalle de cobro actualizado y sincronizado con Caja.");
-        refrescarVistasCobranza17();
     };
 
     // --- LIQUIDACIÓN MASIVA DE UNA OBRA SOCIAL (CORREGIDO CAMBIO DE % COLEGIO) ---

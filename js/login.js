@@ -12480,3 +12480,278 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         });
     };
 })();
+// =========================================================================
+// 27. CONTROL EXCLUSIVO DE SUPERADMIN: MODO KINE/QUIRO + GYM (SIMPLE / FULL)
+//     - Agrega los presets y switches al modal Crear/Editar Comercio del Hub
+//     - Guarda configKineGym dentro de licenciaConfig (sincronizado con MongoDB)
+//     Pegar al final de js/login.js (debajo del Bloque 26)
+// =========================================================================
+(function () {
+    if (window.__cdmSuperAdminKineGym27) return;
+    window.__cdmSuperAdminKineGym27 = true;
+
+    const DEFAULT_CFG_KG_27 = {
+        modoKineGym: false,
+        tokenSiNo: false,
+        contadorSesiones: true,
+        ocultarAtlas: false,
+        ocultarEvalFisica: false,
+        ocultarConsentimiento: false,
+        ocultarMutuales: false,
+        ocultarCobranzas: false,
+        ocultarEquipo: false
+    };
+
+    window.__cdmPendingConfigKG27 = null;
+
+    function leerConfigKGDesdeModal27() {
+        const el = (id) => document.getElementById(id);
+        if (!el("mcKgModo27")) return null;
+        return {
+            modoKineGym: Boolean(el("mcKgModo27")?.checked),
+            tokenSiNo: Boolean(el("mcKgToken27")?.checked),
+            contadorSesiones: Boolean(el("mcKgPack27")?.checked),
+            ocultarAtlas: Boolean(el("mcKgNoAtlas27")?.checked),
+            ocultarEvalFisica: Boolean(el("mcKgNoEval27")?.checked),
+            ocultarConsentimiento: Boolean(el("mcKgNoCons27")?.checked),
+            ocultarEquipo: Boolean(el("mcKgNoEq27")?.checked),
+            ocultarMutuales: Boolean(el("mcKgNoMut27")?.checked),
+            ocultarCobranzas: Boolean(el("mcKgNoCob27")?.checked)
+        };
+    }
+
+    window.aplicarPresetKineGymSuperAdmin27 = function (tipo) {
+        const setC = (id, v) => { const e = document.getElementById(id); if (e) e.checked = Boolean(v); };
+        const setSw14 = (g, k, v) => {
+            const e = document.querySelector(`.mc-feat-switch-14[data-grupo="${g}"][data-clave="${k}"]`);
+            if (e) e.checked = Boolean(v);
+        };
+
+        if (tipo === "simple" || tipo === "completo") {
+            // Unificado: apaga deportes y el módulo Gym separado porque queda integrado en el área física
+            setC("mcModFutbol", false);
+            setC("mcModHockey", false);
+            setC("mcModGym", false);
+            const inpDep = document.getElementById("mcDeportesExtra");
+            if (inpDep) inpDep.value = "";
+            const inpPlan = document.getElementById("mcPlanActivo");
+            if (inpPlan) inpPlan.value = "solo_consultorio";
+
+            // Mantiene Quiropraxia/Kinesiología si ya estaba tildada; si no, tilda Kinesiología
+            const chksProf = Array.from(document.querySelectorAll(".mc-chk-profesion"));
+            const tieneFisica = chksProf.some(c => c.checked && /kine|quiro/i.test(c.value));
+            if (!tieneFisica) {
+                chksProf.forEach(c => { c.checked = (c.value === "Kinesiología"); });
+            }
+
+            const inpSig = document.getElementById("mcSiglaCodigo");
+            if (inpSig && ["GYM", "CDM", "CLB", "PSI"].includes(inpSig.value.toUpperCase())) {
+                inpSig.value = "KIN";
+            }
+            const selComp = document.getElementById("mcModoComplejidad");
+            if (selComp) selComp.value = tipo === "simple" ? "simple" : "avanzado";
+
+            // Asegura activos los switches base de Salud del Bloque 14
+            setSw14("salud", "agenda", true);
+            setSw14("salud", "mutuales", true);
+            setSw14("salud", "evolucion", true);
+            setSw14("salud", "portalEstudios", true);
+            setSw14("salud", "equipo", true);
+            setSw14("salud", "loteMutuales", true);
+            setSw14("salud", "genograma", false);
+        }
+
+        if (tipo === "simple") {
+            setC("mcKgModo27", true);
+            setC("mcKgToken27", true);
+            setC("mcKgPack27", true);
+            setC("mcKgNoAtlas27", true);
+            setC("mcKgNoEval27", true);
+            setC("mcKgNoCons27", true);
+            setC("mcKgNoEq27", false);
+            setC("mcKgNoMut27", false);
+            setC("mcKgNoCob27", false);
+        } else if (tipo === "completo") {
+            setC("mcKgModo27", true);
+            setC("mcKgToken27", true);
+            setC("mcKgPack27", true);
+            setC("mcKgNoAtlas27", false);
+            setC("mcKgNoEval27", false);
+            setC("mcKgNoCons27", false);
+            setC("mcKgNoEq27", false);
+            setC("mcKgNoMut27", false);
+            setC("mcKgNoCob27", false);
+        } else {
+            setC("mcKgModo27", false);
+            setC("mcKgToken27", false);
+            setC("mcKgPack27", true);
+            setC("mcKgNoAtlas27", false);
+            setC("mcKgNoEval27", false);
+            setC("mcKgNoCons27", false);
+            setC("mcKgNoEq27", false);
+            setC("mcKgNoMut27", false);
+            setC("mcKgNoCob27", false);
+        }
+
+        if (typeof actualizarVisibilidadBloquesInterruptores14 === "function") {
+            actualizarVisibilidadBloquesInterruptores14();
+        }
+        if (typeof mostrarToast === "function") {
+            const nom = tipo === "simple"
+                ? "Kine/Quiro + Gym Simple"
+                : (tipo === "completo" ? "Kine/Quiro + Gym Full" : "Consultorio Clásico");
+            mostrarToast(`⚡ Preset "${nom}" cargado. Tocá Guardar.`);
+        }
+    };
+
+    // 1. Adjuntar configKineGym al guardar licencia desde dentro de la app (antes del reload)
+    if (typeof guardarLicenciaConfigCDM === "function") {
+        const _origGuardarLic27 = guardarLicenciaConfigCDM;
+        guardarLicenciaConfigCDM = function (nuevaConfig) {
+            if (nuevaConfig && typeof nuevaConfig === "object" && window.__cdmPendingConfigKG27) {
+                nuevaConfig.configKineGym = { ...DEFAULT_CFG_KG_27, ...window.__cdmPendingConfigKG27 };
+            }
+            return _origGuardarLic27.apply(this, arguments);
+        };
+    }
+
+    // 2. Inyectar Presets y Switches en el Modal Crear / Editar Comercio del Hub SuperAdmin
+    if (typeof abrirModalCrearOEditarComercio === "function") {
+        const _origAbrir27 = abrirModalCrearOEditarComercio;
+        abrirModalCrearOEditarComercio = async function (claveClubEditar = null) {
+            await _origAbrir27.apply(this, arguments);
+
+            const panel = document.getElementById("panelInterruptoresGranulares14");
+            if (!panel || document.getElementById("panelKineGymSuperAdmin27")) return;
+
+            const lista = await obtenerListaCompletaComerciosCDM();
+            const existente = claveClubEditar ? lista.find(x => x.claveClub === claveClubEditar) : null;
+            const cfg = { ...DEFAULT_CFG_KG_27, ...(existente?.licenciaConfig?.configKineGym || {}) };
+
+            const gridPresets = panel.querySelector('button[onclick*="aplicarPresetRubroYFunciones14"]')?.parentElement;
+            if (gridPresets && !gridPresets.querySelector("#btnPresetKgSimple27")) {
+                gridPresets.insertAdjacentHTML("beforeend", `
+                    <button type="button" id="btnPresetKgSimple27" class="btn btn-ok btn-sm" style="font-size:0.72rem;" onclick="aplicarPresetKineGymSuperAdmin27('simple')">
+                        ⚡ Kine/Quiro + Gym Simple
+                    </button>
+                    <button type="button" id="btnPresetKgFull27" class="btn btn-secondary btn-sm" style="font-size:0.72rem;" onclick="aplicarPresetKineGymSuperAdmin27('completo')">
+                        🏋️ Kine/Quiro + Gym Full
+                    </button>
+                `);
+            }
+
+            const box = document.createElement("div");
+            box.id = "panelKineGymSuperAdmin27";
+            box.style.cssText = "background:rgba(13, 148, 136, 0.08); border:1.5px solid rgba(13, 148, 136, 0.35); border-radius:13px; padding:0.78rem; margin-bottom:0.75rem;";
+            box.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.55rem;">
+                    <strong style="font-size:0.72rem; color:#0f766e; text-transform:uppercase;">
+                        🦿 Modo Kinesiología / Quiropraxia + Gimnasio Unificado (Solo SuperAdmin)
+                    </strong>
+                    <button type="button" class="btn btn-ghost btn-sm" style="min-height:24px; font-size:0.68rem; padding:0 8px;" onclick="aplicarPresetKineGymSuperAdmin27('clasico')">
+                        ↺ Volver a Clásico
+                    </button>
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:0.42rem; margin-bottom:0.55rem;">
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:0.45rem 0.6rem; cursor:pointer; font-size:0.76rem; color:#0f172a;">
+                        <span><b>🏋️ Unificar Gym + Área Física</b></span>
+                        <input type="checkbox" id="mcKgModo27" style="width:17px; height:17px; min-height:auto; accent-color:#0d9488;" ${cfg.modoKineGym ? "checked" : ""}>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:0.45rem 0.6rem; cursor:pointer; font-size:0.76rem; color:#0f172a;">
+                        <span><b>🔑 Token SÍ / NO (1 toque)</b></span>
+                        <input type="checkbox" id="mcKgToken27" style="width:17px; height:17px; min-height:auto; accent-color:#0d9488;" ${cfg.tokenSiNo ? "checked" : ""}>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:0.45rem 0.6rem; cursor:pointer; font-size:0.76rem; color:#0f172a;">
+                        <span><b>🎯 Contador de Sesiones</b></span>
+                        <input type="checkbox" id="mcKgPack27" style="width:17px; height:17px; min-height:auto; accent-color:#0d9488;" ${cfg.contadorSesiones ? "checked" : ""}>
+                    </label>
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.35rem;">
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px; padding:0.36rem 0.55rem; cursor:pointer; font-size:0.72rem; color:#334155;">
+                        <span>Ocultar Atlas HD</span>
+                        <input type="checkbox" id="mcKgNoAtlas27" style="width:15px; height:15px; min-height:auto;" ${cfg.ocultarAtlas ? "checked" : ""}>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px; padding:0.36rem 0.55rem; cursor:pointer; font-size:0.72rem; color:#334155;">
+                        <span>Ocultar Eval. Física</span>
+                        <input type="checkbox" id="mcKgNoEval27" style="width:15px; height:15px; min-height:auto;" ${cfg.ocultarEvalFisica ? "checked" : ""}>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px; padding:0.36rem 0.55rem; cursor:pointer; font-size:0.72rem; color:#334155;">
+                        <span>Ocultar Consentimientos</span>
+                        <input type="checkbox" id="mcKgNoCons27" style="width:15px; height:15px; min-height:auto;" ${cfg.ocultarConsentimiento ? "checked" : ""}>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px; padding:0.36rem 0.55rem; cursor:pointer; font-size:0.72rem; color:#334155;">
+                        <span>Ocultar Profesionales</span>
+                        <input type="checkbox" id="mcKgNoEq27" style="width:15px; height:15px; min-height:auto;" ${cfg.ocultarEquipo ? "checked" : ""}>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px; padding:0.36rem 0.55rem; cursor:pointer; font-size:0.72rem; color:#334155;">
+                        <span>Ocultar Obras Sociales</span>
+                        <input type="checkbox" id="mcKgNoMut27" style="width:15px; height:15px; min-height:auto;" ${cfg.ocultarMutuales ? "checked" : ""}>
+                    </label>
+                    <label style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:9px; padding:0.36rem 0.55rem; cursor:pointer; font-size:0.72rem; color:#334155;">
+                        <span>Ocultar Cobranzas</span>
+                        <input type="checkbox" id="mcKgNoCob27" style="width:15px; height:15px; min-height:auto;" ${cfg.ocultarCobranzas ? "checked" : ""}>
+                    </label>
+                </div>
+            `;
+
+            const boxSalud = document.getElementById("panelSwitchesSalud14");
+            if (boxSalud) boxSalud.insertAdjacentElement("afterend", box);
+            else panel.appendChild(box);
+        };
+    }
+
+    // 3. Persistir configKineGym al crear o editar un comercio desde SuperAdmin (Local + MongoDB)
+    if (typeof guardarComercioDesdeModal === "function") {
+        const _origGuardar27 = guardarComercioDesdeModal;
+        guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
+            const cfgCapturada = leerConfigKGDesdeModal27();
+            window.__cdmPendingConfigKG27 = cfgCapturada;
+            const nombreInput = (document.getElementById("mcNombreEntidad")?.value || "").trim().toLowerCase();
+
+            await _origGuardar27.apply(this, arguments);
+
+            if (cfgCapturada) {
+                const mapa = obtenerMapaLocalClubesCDM();
+                let claveTarget = claveClubExistente;
+                if (!claveTarget && nombreInput) {
+                    const match = Object.values(mapa).find(c => (c.licenciaConfig?.nombreEntidad || "").toLowerCase() === nombreInput);
+                    if (match) claveTarget = match.claveClub;
+                }
+
+                if (claveTarget && mapa[claveTarget]?.licenciaConfig) {
+                    mapa[claveTarget].licenciaConfig.configKineGym = cfgCapturada;
+                    localStorage.setItem(STORAGE_MAPA_CLUBES_KEY, JSON.stringify(mapa));
+
+                    if (obtenerClaveClubActivoCDM() === claveTarget) {
+                        localStorage.setItem(STORAGE_LICENCIA_KEY, JSON.stringify(mapa[claveTarget].licenciaConfig));
+                    }
+
+                    if (window.location.protocol !== "file:") {
+                        try {
+                            const respEst = await fetch(`/api/cdm/estado?club=${encodeURIComponent(claveTarget)}`, { cache: "no-store" });
+                            if (respEst.ok) {
+                                const dEst = await respEst.json();
+                                const estActual = dEst.estado || {};
+                                estActual.licenciaConfig = {
+                                    ...(estActual.licenciaConfig || {}),
+                                    ...mapa[claveTarget].licenciaConfig,
+                                    configKineGym: cfgCapturada
+                                };
+                                await fetch("/api/cdm/estado", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    keepalive: true,
+                                    body: JSON.stringify({ ...estActual, claveClub: claveTarget })
+                                });
+                            }
+                        } catch {}
+                    }
+                }
+            }
+
+            window.__cdmPendingConfigKG27 = null;
+        };
+    }
+})();
