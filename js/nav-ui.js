@@ -1392,3 +1392,72 @@
         }, 500);
     });
 })();
+// =========================================================================
+// APLANAR "CONSULTORIO (1)" EN EL SIDEBAR SI SOLO HAY UNA ESPECIALIDAD
+// Pegar al final de js/nav-ui.js
+// =========================================================================
+(function () {
+    if (window.__cdmAplanarUnSoloConsultorio) return;
+    window.__cdmAplanarUnSoloConsultorio = true;
+
+    if (!document.getElementById("cdmCssSoloUnConsultorio")) {
+        const st = document.createElement("style");
+        st.id = "cdmCssSoloUnConsultorio";
+        st.textContent = `
+            .cdm-solo-esp-hide { display: none !important; }
+            .cdm-solo-esp-flat {
+                display: block !important;
+                max-height: none !important;
+                opacity: 1 !important;
+                overflow: visible !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            .cdm-solo-esp-flat::before { display: none !important; }
+            .cdm-solo-esp-link {
+                margin-left: 0 !important;
+                padding-left: 0.9rem !important;
+                width: 100% !important;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    function aplanarConsultorioUnico() {
+        const nav = document.querySelector(".app-sidebar .sidebar-nav");
+        if (!nav) return;
+
+        const items = Array.from(nav.querySelectorAll("button, a"));
+        const toggleBtn = items.find(el => /consultorio\s*\(\s*1\s*\)/i.test(el.textContent || ""));
+        if (!toggleBtn) return;
+
+        const subMenu = toggleBtn.nextElementSibling;
+        if (!subMenu) return;
+
+        const hijos = Array.from(subMenu.querySelectorAll("a, button"));
+        if (hijos.length !== 1) return;
+
+        toggleBtn.classList.add("cdm-solo-esp-hide");
+        subMenu.classList.remove("hidden", "collapsed");
+        subMenu.classList.add("cdm-solo-esp-flat");
+        hijos[0].classList.add("side-link", "cdm-solo-esp-link");
+    }
+
+    function iniciarAplanado() {
+        aplanarConsultorioUnico();
+        const nav = document.querySelector(".app-sidebar .sidebar-nav");
+        if (nav && !nav.dataset.cdmObsSoloEsp) {
+            nav.dataset.cdmObsSoloEsp = "1";
+            new MutationObserver(aplanarConsultorioUnico).observe(nav, { childList: true, subtree: true });
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        iniciarAplanado();
+        setTimeout(iniciarAplanado, 200);
+        setTimeout(iniciarAplanado, 600);
+    });
+    if (document.readyState !== "loading") iniciarAplanado();
+})();
