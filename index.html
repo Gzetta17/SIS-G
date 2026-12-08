@@ -3,44 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acceso al Sistema</title>
-
-    <style>
-        html.esperando-login,
-        html.esperando-login body {
-            background: #0b1120 !important;
-            margin: 0;
-        }
-        html.esperando-login .app-shell {
-            display: none !important;
-        }
-    </style>
-    <script>
-        (function () {
-            if (!sessionStorage.getItem("cdm_sesion_activa_v1")) {
-                document.documentElement.classList.add("esperando-login");
-                const esperarSesion = setInterval(function () {
-                    if (sessionStorage.getItem("cdm_sesion_activa_v1")) {
-                        document.documentElement.classList.remove("esperando-login");
-                        clearInterval(esperarSesion);
-                    }
-                }, 80);
-            }
-        })();
-    </script>
-
+    <title>Panel de Gestión</title>
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
+    <script src="js/boot-neutro.js"></script>
 </head>
 <body>
 
 <div class="app-shell">
-        <aside class="app-sidebar">
+    <aside class="app-sidebar">
         <a href="index.html" class="sidebar-brand">
-            <img src="/img/logo.png" alt="CDM" onerror="this.onerror=null; this.src='logo.png';">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Logo">
             <div class="sidebar-brand-text">
-                <h1>CDM ADELIA MARÍA</h1>
-                <span>Plataforma Oficial</span>
+                <h1>PANEL OFICIAL</h1>
+                <span>Cargando...</span>
             </div>
         </a>
 
@@ -73,11 +49,11 @@
     </aside>
 
     <div class="app-main">
-                <header class="app-topbar">
+        <header class="app-topbar">
             <div class="topbar-left">
                 <div class="topbar-title">
-                    <h2>Club Deportivo Municipal <span class="cat-active-pill">Adelia María</span></h2>
-                    <span class="topbar-subtitle">Panel general de planteles, gimnasio, asistencia diaria y cuotas</span>
+                    <h2>Panel General <span class="cat-active-pill">Inicio</span></h2>
+                    <span class="topbar-subtitle">Gestión centralizada de módulos, agenda y administración</span>
                 </div>
             </div>
             <div class="topbar-right">
@@ -92,10 +68,10 @@
             <!-- 1. KPIS EN VIVO -->
             <section id="indexExecutiveStrip" class="bento-kpis"></section>
 
-            <!-- 2. TARJETAS MODERNAS Y CLARAS DE DISCIPLINAS -->
+            <!-- 2. TARJETAS DE ÁREAS -->
             <div class="index-section-head">
-                <h3>Disciplinas y Áreas del Club</h3>
-                <span>Seleccioná un módulo para gestionar planteles, pizarras, rutinas o cuotas</span>
+                <h3>Áreas y Módulos Habilitados</h3>
+                <span>Seleccioná un módulo para comenzar</span>
             </div>
 
             <section class="sports-showcase-grid">
@@ -119,7 +95,6 @@
                         </div>
                     </div>
                     <div class="sport-card-content">
-                        
                         <div class="sport-card-pills">
                             <span class="sport-mini-pill">Sub 13</span>
                             <span class="sport-mini-pill">Sub 15</span>
@@ -155,7 +130,6 @@
                         </div>
                     </div>
                     <div class="sport-card-content">
-                        
                         <div class="sport-card-pills">
                             <span class="sport-mini-pill">Sub 13</span>
                             <span class="sport-mini-pill">Sub 15</span>
@@ -190,7 +164,6 @@
                         </div>
                     </div>
                     <div class="sport-card-content">
-                        
                         <div class="sport-card-pills">
                             <span class="sport-mini-pill">Musculación</span>
                             <span class="sport-mini-pill">Fuerza</span>
@@ -230,5 +203,4 @@
 <script src="js/consultorio-clinica.js"></script>
 <script src="js/kine-gym-pro.js"></script>
 </body>
-<!-- index.html • Versión Completa Multi-Deporte -->
 </html>
