@@ -1,12 +1,12 @@
 /**
- * js/boot-neutro.js — Arranque 100% Neutro (espera a login.js y bloquea restos de CDM)
- * Cargar en el <head> de index.html, gym.html, futbol.html, hockey.html y jugador.html
+ * js/boot-neutro.js — Arranque 100% Neutro (espera confirmación real de login.js)
+ * Colocar en el <head> de index.html, gym.html, futbol.html, hockey.html y jugador.html
  */
 (function () {
     const path = (window.location.pathname || "").toLowerCase();
     if (path.includes("login.html")) return;
 
-    // 1. Si no hay sesión activa, redirigir al login antes de pintar nada
+    // 1. Sin sesión activa -> ir al login antes de pintar nada
     let sesion = null;
     try { sesion = JSON.parse(sessionStorage.getItem("cdm_sesion_activa_v1") || "null"); } catch {}
     if (!sesion) {
@@ -14,7 +14,7 @@
         return;
     }
 
-    // 2. Leer tema, comercio activo y licencia guardada al instante
+    // 2. Leer tema, comercio activo y licencia al instante
     const tema = localStorage.getItem("cdm_theme_mode_v1") || localStorage.getItem("cdm_tema") || "light";
     const esOscuro = tema === "dark";
     let lic = {};
@@ -34,15 +34,17 @@
     const inkCarga = esOscuro ? "#e2e8f0" : "#0f172a";
 
     const mod = lic?.modulos || {};
-    const tieneDepOGym = Boolean(mod.futbol || mod.hockey || mod.gym || (Array.isArray(lic?.deportesExtra) && lic.deportesExtra.length > 0));
-    const esUnificadoKG = Boolean(lic?.configKineGym?.modoKineGym && !mod.futbol && !mod.hockey && !(lic?.deportesExtra || []).length);
-    const entraDirectoConsultorio = (mod.consultorio !== false && Array.isArray(lic?.profesionesHabilitadas) && lic.profesionesHabilitadas.length > 0) && (!tieneDepOGym || esUnificadoKG);
+    const tieneDep = Boolean(mod.futbol || mod.hockey || (Array.isArray(lic?.deportesExtra) && lic.deportesExtra.length > 0));
+    const tieneGymSep = Boolean(mod.gym) && !Boolean(lic?.configKineGym?.modoKineGym);
+    const tieneCons = mod.consultorio !== false && Array.isArray(lic?.profesionesHabilitadas) && lic.profesionesHabilitadas.length > 0;
+    const entraDirectoConsultorio = tieneCons && !tieneDep && !tieneGymSep;
 
-    // 3. CSS permanente anti-logo CDM + velo temporal de arranque
+    // 3. CSS permanente anti-logo CDM + telón de carga neutro
     const stPerm = document.createElement("style");
     stPerm.id = "gsAntiCdmLogoCSS";
     stPerm.textContent = `
         html[data-no-cdm="1"] img[src*="logo.png"] {
+            opacity: 0 !important;
             visibility: hidden !important;
         }
     `;
@@ -63,7 +65,7 @@
         #gsBootOverlay {
             position: fixed;
             inset: 0;
-            z-index: 999999;
+            z-index: 9999999;
             background: ${bgCarga};
             color: ${inkCarga};
             display: flex;
@@ -87,9 +89,9 @@
             animation: gsBootRot 0.7s linear infinite;
         }
         .gs-boot-lbl {
-            font-size: 13.5px;
+            font-size: 14px;
             font-weight: 700;
-            opacity: 0.78;
+            opacity: 0.82;
             letter-spacing: 0.02em;
         }
         @keyframes gsBootRot { to { transform: rotate(360deg); } }
@@ -120,9 +122,7 @@
             if (/cargando|plataforma oficial/i.test(el.textContent || "")) el.textContent = sub;
         });
         document.querySelectorAll(".app-topbar .topbar-title h2").forEach(el => {
-            if (/municipal|\bcdm\b/i.test(el.textContent || "")) {
-                el.textContent = nombre;
-            }
+            if (/municipal|\bcdm\b/i.test(el.textContent || "")) el.textContent = nombre;
         });
         if (/municipal|\bcdm\b/i.test(document.title || "")) {
             document.title = nombre;
@@ -133,6 +133,7 @@
                 img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
             }
         });
+
         if (entraDirectoConsultorio) {
             document.querySelector(".sports-showcase-grid")?.classList.add("hidden");
             document.querySelector(".index-section-head")?.classList.add("hidden");
@@ -155,6 +156,27 @@
         setTimeout(() => document.getElementById("gsBootNeutroCSS")?.remove(), 240);
     }
 
+    const esIndex = path.endsWith("index.html") || path.endsWith("/");
+    const inicioBoot = Date.now();
+
+    function verificarDestape() {
+        if (yaDestapado) return;
+        const elapsed = Date.now() - inicioBoot;
+        const marcaLista = Boolean(window.__gsMarcaLista);
+        const consVisible = Boolean(
+            document.getElementById("cdmSeccionConsultorioGlobal") &&
+            !document.getElementById("cdmSeccionConsultorioGlobal").classList.contains("hidden")
+        );
+        const listoCons = !esIndex || !entraDirectoConsultorio || consVisible;
+
+        if ((marcaLista && listoCons) || elapsed >= 3200) {
+            destaparPantalla();
+        } else {
+            setTimeout(verificarDestape, 60);
+        }
+    }
+    window.__gsVerificarDestapeBoot = verificarDestape;
+
     if (document.body) {
         montarOverlay();
     } else {
@@ -170,29 +192,9 @@
     document.addEventListener("DOMContentLoaded", () => {
         montarOverlay();
         limpiarRestosCDMEnDOM();
-
-        const esIndex = path.endsWith("index.html") || path.endsWith("/");
-        const inicio = Date.now();
-
-        const esperarListo = () => {
-            const elapsed = Date.now() - inicio;
-            const loginListo = typeof window.aplicarLicenciaYModulosCDM === "function";
-            const sidebarListo = Boolean(document.getElementById("navSearchTriggerBtn"));
-            const consVisible = Boolean(
-                document.getElementById("cdmSeccionConsultorioGlobal") &&
-                !document.getElementById("cdmSeccionConsultorioGlobal").classList.contains("hidden")
-            );
-
-            const listoCons = !esIndex || !entraDirectoConsultorio || consVisible;
-            if ((loginListo && listoCons && sidebarListo && elapsed >= 220) || elapsed >= 1500) {
-                destaparPantalla();
-            } else {
-                setTimeout(esperarListo, 50);
-            }
-        };
-        setTimeout(esperarListo, 120);
+        setTimeout(verificarDestape, 120);
     });
 
-    // Seguro máximo: nunca puede quedar trabado
-    setTimeout(destaparPantalla, 1800);
+    // Seguro máximo: nunca queda trabado aunque falle algún script
+    setTimeout(destaparPantalla, 3500);
 })();
