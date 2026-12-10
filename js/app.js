@@ -1,5 +1,5 @@
 /**
- * js/app.js — Motor Core Unificado | CDM Pro Suite
+ * js/app.js — Motor Core Unificado
  * Desarrollado por Gonzalo Adanchú
  * Responsabilidades:
  *   1. Estado global + Persistencia localStorage + Sync con server.js
@@ -13,9 +13,6 @@
 // =========================================================================
 // 1. ESTADO GLOBAL Y VARIABLES DE SESIÓN
 // =========================================================================
-
-
-
 
 let basePersonas = JSON.parse(localStorage.getItem("cdm_personas_v1")) || [];
 let baseRutinas = JSON.parse(localStorage.getItem("cdm_rutinas_v1")) || [];
@@ -77,13 +74,22 @@ function obtenerClaveClubActivoCDM() {
 }
 
 function obtenerLicenciaConfigCDM() {
-    const def = {
-        nombreEntidad: "CDM Adelia María",
-        siglaCodigo: "CDM",
-        modulos: { futbol: true, hockey: true, gym: true, consultorio: false },
-        deportesExtra: [],
-        profesionesHabilitadas: []
-    };
+    const esClubBase = obtenerClaveClubActivoCDM() === "cdm_adelia_maria_principal";
+    const def = esClubBase
+        ? {
+            nombreEntidad: "CDM Adelia María",
+            siglaCodigo: "CDM",
+            modulos: { futbol: true, hockey: true, gym: true, consultorio: false },
+            deportesExtra: [],
+            profesionesHabilitadas: []
+        }
+        : {
+            nombreEntidad: "Panel Oficial",
+            siglaCodigo: "APP",
+            modulos: { futbol: false, hockey: false, gym: false, consultorio: false },
+            deportesExtra: [],
+            profesionesHabilitadas: []
+        };
     try {
         const g = JSON.parse(localStorage.getItem("cdm_licencia_config_v1") || "null");
         if (g && typeof g === "object") {
@@ -189,7 +195,7 @@ function alternarTemaVisualCDM() {
 
 aplicarTemaGuardadoCDM();
 
-// Guardia inmediato de sesión + carga automática de js/login.js
+// Guardia inmediato de sesión (soporta carga síncrona de js/login.js en el HTML)
 (function () {
     const esLogin = window.location.pathname.toLowerCase().includes("login.html");
     const sesion = sessionStorage.getItem("cdm_sesion_activa_v1");
@@ -204,6 +210,12 @@ aplicarTemaGuardadoCDM();
             if (typeof verificarAccesoYRolEnApp === "function") verificarAccesoYRolEnApp();
         };
         document.head.appendChild(s);
+    } else {
+        document.addEventListener("DOMContentLoaded", () => {
+            if (!document.getElementById("cdmBarraSesionActiva") && typeof verificarAccesoYRolEnApp === "function") {
+                verificarAccesoYRolEnApp();
+            }
+        });
     }
 })();
 
@@ -248,7 +260,7 @@ function generarCodigoPersonalCDM(lista = basePersonas) {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let bloque = "";
     for (let i = 0; i < 4; i++) bloque += chars.charAt(Math.floor(Math.random() * chars.length));
-    const sigla = String(obtenerLicenciaConfigCDM().siglaCodigo || "CDM").toUpperCase();
+    const sigla = String(obtenerLicenciaConfigCDM().siglaCodigo || "APP").toUpperCase();
     const cod = `${sigla}-${bloque}`;
     return Array.isArray(lista) && lista.some(x => x && x.codigoAcceso === cod)
         ? generarCodigoPersonalCDM(lista)
@@ -313,7 +325,6 @@ function asegurarPilaresPersona(p) {
     }
     recalcularPuntajePonderado(p);
 }
-
 // =========================================================================
 // 5. CATÁLOGO UNIFICADO DE EJERCICIOS (ÚNICA FUENTE DE VERDAD)
 // =========================================================================

@@ -12755,34 +12755,3 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         };
     }
 })();
-// =========================================================================
-// 28. SEÑAL DE MARCA LISTA PARA BOOT-NEUTRO (CERO PARPADEO DE CDM)
-//     Pegar al final de js/login.js (debajo del Bloque 27)
-// =========================================================================
-(function () {
-    if (window.__cdmBootSignal28) return;
-    window.__cdmBootSignal28 = true;
-
-    function finalizarMarcaYDestapar28() {
-        const path = (window.location.pathname || "").toLowerCase();
-        if (path.includes("login.html") || document.body?.classList.contains("login-page")) return;
-
-        try {
-            if (typeof aplicarLicenciaYModulosCDM === "function") aplicarLicenciaYModulosCDM();
-            if (typeof aplicarColoresMarcaComercio22 === "function") aplicarColoresMarcaComercio22();
-        } catch {}
-
-        setTimeout(() => {
-            window.__gsMarcaLista = true;
-            if (typeof window.__gsVerificarDestapeBoot === "function") {
-                window.__gsVerificarDestapeBoot();
-            }
-        }, 120);
-    }
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => setTimeout(finalizarMarcaYDestapar28, 120));
-    } else {
-        setTimeout(finalizarMarcaYDestapar28, 120);
-    }
-})();
