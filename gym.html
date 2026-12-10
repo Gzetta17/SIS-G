@@ -3,20 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gimnasio Oficial | CDM Pro Suite</title>
+    <title>Gimnasio Oficial</title>
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
+    <script>
+    (function () {
+        var h = document.documentElement;
+        var lic = {};
+        try { lic = JSON.parse(localStorage.getItem("cdm_licencia_config_v1") || "{}") || {}; } catch (e) {}
+        var clave = sessionStorage.getItem("cdm_club_activo_id_v1") || lic.claveClub || "";
+        if (clave && clave !== "cdm_adelia_maria_principal") h.setAttribute("data-no-cdm", "1");
+        var m = lic.modulos || {};
+        var unifKG = !!(lic.configKineGym && lic.configKineGym.modoKineGym && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length));
+        if (m.futbol === false) h.setAttribute("data-mod-futbol", "0");
+        if (m.hockey === false) h.setAttribute("data-mod-hockey", "0");
+        if (m.gym === false || unifKG) h.setAttribute("data-mod-gym", "0");
+        var soloCons = m.consultorio !== false && Array.isArray(lic.profesionesHabilitadas) && lic.profesionesHabilitadas.length > 0 && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length) && (!m.gym || unifKG);
+        if (soloCons) h.setAttribute("data-solo-cons", "1");
+    })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body data-deporte="Gimnasio">
 
 <div class="app-shell">
-        <aside class="app-sidebar">
+    <aside class="app-sidebar">
         <a href="index.html" class="sidebar-brand">
-            <img src="/img/logo.png" alt="CDM" onerror="this.onerror=null; this.src='logo.png';">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Logo">
             <div class="sidebar-brand-text">
-                <h1>CDM ADELIA MARÍA</h1>
-                <span>Plataforma Oficial</span>
+                <h1></h1>
+                <span></span>
             </div>
         </a>
 
@@ -27,29 +43,10 @@
             <a href="hockey.html" class="side-link" data-nav="hockey"><i class="ri-award-line"></i><span>Hockey de Piso</span></a>
             <a href="gym.html" class="side-link active" data-nav="gym"><i class="ri-heart-pulse-fill"></i><span>Gimnasio</span></a>
         </nav>
-
-        <div class="sidebar-demo-box">
-            <small><i class="ri-database-2-line"></i> Sistema y Backup</small>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem;">
-                <button type="button" class="btn btn-primary btn-sm" style="grid-column:1/-1;" onclick="cargarDatosDemoCDM()">
-                    <i class="ri-sparkling-fill"></i> Cargar Demo
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="exportarBackupJSON()" title="Descargar copia JSON">
-                    <i class="ri-download-2-line"></i> Backup
-                </button>
-                <label class="btn btn-ghost btn-sm" style="cursor:pointer; color:#e2e8f0; border-color:rgba(255,255,255,0.14); background:rgba(255,255,255,0.06);" title="Restaurar archivo JSON">
-                    <i class="ri-upload-2-line"></i> Subir
-                    <input type="file" accept=".json" onchange="importarBackupJSON(event)" style="display:none;">
-                </label>
-                <button type="button" class="btn btn-danger btn-sm" style="grid-column:1/-1; margin-top:2px;" onclick="limpiarTodoElSistema()">
-                    <i class="ri-delete-bin-line"></i> Vaciar Datos
-                </button>
-            </div>
-        </div>
     </aside>
 
     <div class="app-main">
-                <header class="app-topbar">
+        <header class="app-topbar">
             <div class="topbar-left">
                 <div class="topbar-title">
                     <h2>🏋️ Gimnasio & Salud <span class="cat-active-pill">Socios Activos</span></h2>
@@ -58,9 +55,6 @@
             </div>
             <div class="topbar-right">
                 <button type="button" id="btnToggleTemaCDM" class="btn btn-ghost btn-sm btn-theme-toggle" onclick="alternarTemaVisualCDM()" title="Cambiar entre Modo Día y Modo Noche"><i class="ri-moon-clear-fill"></i><span>Modo Noche</span></button>
-                <button type="button" class="btn btn-ghost btn-sm mobile-only-sys-btn" onclick="abrirModalSistemaMovilCDM()" title="Backup y Demo">
-                    <i class="ri-database-2-line"></i> Sistema
-                </button>
                 <button type="button" class="btn btn-ok btn-sm" onclick="abrirModalCrearRutinaCDM()">
                     <i class="ri-add-circle-line"></i> + Nueva Rutina
                 </button>
@@ -318,6 +312,7 @@
 <div id="modalSistemaMovilCDM" class="modal-backdrop hidden"></div>
 
 <script src="js/app.js"></script>
+<script src="js/login.js"></script>
 <script src="js/nav-ui.js"></script>
 <script src="js/base-general.js"></script>
 <script src="js/deportes-cancha.js"></script>
@@ -326,7 +321,5 @@
 <script src="js/consultorio.js"></script>
 <script src="js/pro-evaluacion.js"></script>
 <script src="js/portal-permisos.js"></script>
-<script src="js/boot-neutro.js"></script>
 </body>
-<!-- gym.html • Versión Completa Multi-Deporte -->
 </html>

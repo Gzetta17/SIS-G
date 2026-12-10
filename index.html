@@ -6,7 +6,22 @@
     <title>Panel de Gestión</title>
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
-    <script src="js/boot-neutro.js"></script>
+    <script>
+    (function () {
+        var h = document.documentElement;
+        var lic = {};
+        try { lic = JSON.parse(localStorage.getItem("cdm_licencia_config_v1") || "{}") || {}; } catch (e) {}
+        var clave = sessionStorage.getItem("cdm_club_activo_id_v1") || lic.claveClub || "";
+        if (clave && clave !== "cdm_adelia_maria_principal") h.setAttribute("data-no-cdm", "1");
+        var m = lic.modulos || {};
+        var unifKG = !!(lic.configKineGym && lic.configKineGym.modoKineGym && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length));
+        if (m.futbol === false) h.setAttribute("data-mod-futbol", "0");
+        if (m.hockey === false) h.setAttribute("data-mod-hockey", "0");
+        if (m.gym === false || unifKG) h.setAttribute("data-mod-gym", "0");
+        var soloCons = m.consultorio !== false && Array.isArray(lic.profesionesHabilitadas) && lic.profesionesHabilitadas.length > 0 && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length) && (!m.gym || unifKG);
+        if (soloCons) h.setAttribute("data-solo-cons", "1");
+    })();
+    </script>
 </head>
 <body>
 
@@ -15,8 +30,8 @@
         <a href="index.html" class="sidebar-brand">
             <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Logo">
             <div class="sidebar-brand-text">
-                <h1>PANEL OFICIAL</h1>
-                <span>Cargando...</span>
+                <h1></h1>
+                <span></span>
             </div>
         </a>
 
@@ -27,25 +42,6 @@
             <a href="hockey.html" class="side-link" data-nav="hockey"><i class="ri-award-line"></i><span>Hockey de Piso</span></a>
             <a href="gym.html" class="side-link" data-nav="gym"><i class="ri-heart-pulse-line"></i><span>Gimnasio</span></a>
         </nav>
-
-        <div class="sidebar-demo-box">
-            <small><i class="ri-database-2-line"></i> Sistema y Backup</small>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem;">
-                <button type="button" class="btn btn-primary btn-sm" style="grid-column:1/-1;" onclick="cargarDatosDemoCDM()">
-                    <i class="ri-sparkling-fill"></i> Cargar Demo
-                </button>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="exportarBackupJSON()" title="Descargar copia JSON">
-                    <i class="ri-download-2-line"></i> Backup
-                </button>
-                <label class="btn btn-ghost btn-sm" style="cursor:pointer; color:#e2e8f0; border-color:rgba(255,255,255,0.14); background:rgba(255,255,255,0.06);" title="Restaurar archivo JSON">
-                    <i class="ri-upload-2-line"></i> Subir
-                    <input type="file" accept=".json" onchange="importarBackupJSON(event)" style="display:none;">
-                </label>
-                <button type="button" class="btn btn-danger btn-sm" style="grid-column:1/-1; margin-top:2px;" onclick="limpiarTodoElSistema()">
-                    <i class="ri-delete-bin-line"></i> Vaciar Datos
-                </button>
-            </div>
-        </div>
     </aside>
 
     <div class="app-main">
@@ -65,17 +61,14 @@
         </header>
 
         <main class="app-content animate-in">
-            <!-- 1. KPIS EN VIVO -->
             <section id="indexExecutiveStrip" class="bento-kpis"></section>
 
-            <!-- 2. TARJETAS DE ÁREAS -->
             <div class="index-section-head">
                 <h3>Áreas y Módulos Habilitados</h3>
                 <span>Seleccioná un módulo para comenzar</span>
             </div>
 
             <section class="sports-showcase-grid">
-                <!-- TARJETA 1: FÚTBOL -->
                 <a href="futbol.html" class="sport-showcase-card">
                     <div class="sport-card-visual">
                         <div class="sport-card-bg bg-futbol-modern"></div>
@@ -109,7 +102,6 @@
                     </div>
                 </a>
 
-                <!-- TARJETA 2: HOCKEY DE PISO -->
                 <a href="hockey.html" class="sport-showcase-card">
                     <div class="sport-card-visual">
                         <div class="sport-card-bg bg-hockey-piso-modern"></div>
@@ -144,7 +136,6 @@
                     </div>
                 </a>
 
-                <!-- TARJETA 3: GIMNASIO -->
                 <a href="gym.html" class="sport-showcase-card">
                     <div class="sport-card-visual">
                         <div class="sport-card-bg bg-gym-modern"></div>
@@ -179,7 +170,6 @@
                 </a>
             </section>
 
-            <!-- 3. RECEPCIÓN RÁPIDA Y CENTRO DE ALERTAS -->
             <section id="indexExecutiveHub" class="split-equal"></section>
         </main>
 
@@ -195,6 +185,7 @@
 <div id="modalPersona" class="modal-backdrop hidden"></div>
 
 <script src="js/app.js"></script>
+<script src="js/login.js"></script>
 <script src="js/nav-ui.js"></script>
 <script src="js/base-general.js"></script>
 <script src="js/gimnasio.js"></script>

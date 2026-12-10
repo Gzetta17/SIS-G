@@ -3,20 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mi Panel de Atleta | CDM Adelia María</title>
+    <title>Portal del Deportista</title>
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
+    <script>
+    (function () {
+        var h = document.documentElement;
+        var lic = {};
+        try { lic = JSON.parse(localStorage.getItem("cdm_licencia_config_v1") || "{}") || {}; } catch (e) {}
+        var clave = sessionStorage.getItem("cdm_club_activo_id_v1") || lic.claveClub || "";
+        if (clave && clave !== "cdm_adelia_maria_principal") h.setAttribute("data-no-cdm", "1");
+    })();
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body data-page="mi-ficha">
 
 <div class="app-shell" style="margin-left:0;">
     <div class="app-main" style="margin-left:0;">
-        <!-- Topbar Público -->
         <header class="app-topbar">
             <div class="topbar-left">
                 <div class="topbar-title">
-                    <h2>💙🤍 Club Deportivo Municipal • Portal del Deportista</h2>
+                    <h2>Portal del Deportista</h2>
                     <span class="topbar-subtitle">Consultá tus rutinas, evolución de cargas, asistencia y el ranking oficial</span>
                 </div>
             </div>
@@ -26,13 +34,12 @@
         </header>
 
         <main class="app-content animate-in">
-            <!-- Pantalla de Login por DNI (Si no hay sesión activa) -->
             <section id="panelLoginSocio" class="app-panel" style="max-width:520px; margin: 3rem auto; text-align:center;">
                 <div class="panel-head" style="justify-content:center; border:none; margin-bottom:0.5rem;">
                     <h3><i class="ri-user-shared-line"></i> Ingresá con tu DNI</h3>
                 </div>
                 <p style="color:var(--ink-500); font-size:0.85rem; margin-bottom:1.5rem;">Escribí tu número de documento para acceder a tu historial, rutinas en video y posición en el ranking.</p>
-                
+
                 <form onsubmit="autenticarSocioPorDni(event)" style="display:flex; flex-direction:column; gap:1rem;">
                     <div class="field">
                         <label>Número de DNI</label>
@@ -42,19 +49,15 @@
                 </form>
             </section>
 
-            <!-- Panel Privado del Socio (Oculto hasta que ingresa su DNI) -->
             <section id="panelDashboardSocio" class="hidden">
-                <!-- Cabecera de Identidad -->
                 <div id="socioCabeceraInfo" class="app-panel"></div>
 
-                <!-- Pestañas de Navegación del Socio -->
                 <div class="module-tabs tabs-3">
                     <button class="mod-tab active" onclick="cambiarTabSocio('rutinas', this)"><i class="ri-vidicon-line"></i><span>Mis Rutinas & Videos</span></button>
                     <button class="mod-tab" onclick="cambiarTabSocio('progreso', this)"><i class="ri-line-chart-line"></i><span>Mi Progreso & 1RM</span></button>
                     <button class="mod-tab" onclick="cambiarTabSocio('ranking', this)"><i class="ri-trophy-line"></i><span>Ranking de Categoría</span></button>
                 </div>
 
-                <!-- 1. RUTINAS Y VIDEOTECA -->
                 <div id="socio-sec-rutinas" class="socio-seccion animate-in">
                     <div class="app-panel">
                         <div class="panel-head">
@@ -65,7 +68,6 @@
                     </div>
                 </div>
 
-                <!-- 2. PROGRESO Y GRÁFICOS -->
                 <div id="socio-sec-progreso" class="socio-seccion hidden">
                     <div class="app-panel">
                         <div class="panel-head">
@@ -76,7 +78,6 @@
                     </div>
                 </div>
 
-                <!-- 3. RANKING DE CATEGORÍA -->
                 <div id="socio-sec-ranking" class="socio-seccion hidden">
                     <div class="app-panel">
                         <div class="panel-head">
@@ -98,8 +99,8 @@
 </div>
 
 <script src="js/app.js"></script>
+<script src="js/login.js"></script>
 <script src="js/gimnasio.js"></script>
 <script src="js/portal-socio.js"></script>
 </body>
-<!-- mi-ficha.html • Versión Completa Multi-Deporte -->
 </html>

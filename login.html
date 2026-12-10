@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portal de Acceso Oficial | Plataforma Deportiva & Gym</title>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>G-SIS | Plataforma de Gestión</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%20width%3D%2264%22%20height%3D%2264%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230284c7%22%2F%3E%3Cstop%20offset%3D%2252%25%22%20stop-color%3D%22%230ea5e9%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%2338bdf8%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222%22%20fill%3D%22%230c192c%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20skewX(-7)%20translate(-50%20-50)%22%20fill%3D%22url(%23g)%22%3E%3Cpath%20d%3D%22M58%2017%20H38%20C24%2017%2017%2025%2017%2039%20V57%20L28%2049%20V39%20C28%2031%2032%2027%2040%2027%20H53%20Z%22%2F%3E%3Cpath%20d%3D%22M64%2017%20H79%20L73%2029%20H58%20Z%22%2F%3E%3Cpath%20d%3D%22M18%2064%20L29%2056%20V61%20C29%2069%2033%2073%2041%2073%20H59%20C64%2073%2067%2070%2069%2065%20L72%2056%20H48%20V46%20H83%20L78%2067%20C75%2078%2068%2083%2056%2083%20H38%20C25%2083%2018%2076%2018%2064%20Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <style>
@@ -38,19 +39,72 @@
             max-width: 880px;
             text-align: left;
         }
-        .login-generic-emblem {
-            width: 68px;
-            height: 68px;
-            margin: 0 auto 0.85rem;
-            border-radius: 20px;
-            background: linear-gradient(135deg, #0284c7 0%, #0f172a 100%);
-            color: #38bdf8;
+        .gsis-login-banner {
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 2rem;
-            box-shadow: 0 12px 26px rgba(2, 132, 199, 0.32);
-            border: 1px solid rgba(56, 189, 248, 0.35);
+            gap: 0.9rem;
+            padding: 1.05rem 1.25rem;
+            margin-bottom: 1.25rem;
+            border-radius: 18px;
+            background:
+                radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.22) 0%, transparent 55%),
+                linear-gradient(135deg, #091424 0%, #0f213a 58%, #0c192c 100%);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            box-shadow: 0 12px 26px -12px rgba(2, 132, 199, 0.45);
+            text-align: left;
+        }
+        .gsis-login-emblem {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .gsis-login-copy {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 2px;
+        }
+        .gsis-wordmark {
+            font-family: 'Poppins', system-ui, sans-serif;
+            font-size: 1.68rem;
+            font-weight: 900;
+            letter-spacing: 0.09em;
+            line-height: 1;
+            color: #ffffff;
+            margin: 0;
+        }
+        .gsis-wordmark .gsis-dash,
+        .gsis-hub-bar .gsis-dash {
+            color: #38bdf8;
+        }
+        .gsis-login-sub {
+            font-size: 0.67rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: #94a3b8;
+            margin: 3px 0 0 0;
+        }
+        .gsis-hub-bar {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, #091424 0%, #10243f 100%);
+            color: #ffffff;
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            border-radius: 12px;
+            padding: 0.36rem 0.85rem 0.36rem 0.5rem;
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            margin-bottom: 0.75rem;
         }
         .login-tabs {
             display: grid;
@@ -58,7 +112,7 @@
             background: #f1f5f9;
             padding: 0.32rem;
             border-radius: 14px;
-            margin: 1.4rem 0;
+            margin: 1.15rem 0 1.4rem;
             gap: 0.3rem;
             border: 1px solid rgba(15, 23, 42, 0.06);
         }
@@ -154,37 +208,48 @@
 <body class="login-page">
 
     <div class="login-card animate-in" id="contenedorTarjetaLogin">
-        <!-- ===============================================================
-             VISTA 1: LOGIN GENÉRICO NEUTRO (PARA SOCIOS, COMERCIOS Y SUPERADMIN)
-             =============================================================== -->
+        <!-- VISTA 1: LOGIN -->
         <div id="vistaLoginGenerico">
-            <div class="login-generic-emblem">
-                <i class="ri-shield-star-fill"></i>
-            </div>
-            <div>
-                <span style="margin-bottom:0.45rem; display:inline-block; background:#f0f9ff; color:#0369a1; border:1px solid rgba(2,132,199,0.26); padding:0.26rem 0.75rem; border-radius:999px; font-size:0.68rem; font-weight:700; letter-spacing:0.04em;">PLATAFORMA MULTI-SEDE</span>
-                <h1 style="font-size:1.48rem; font-weight:800; color:#0f172a; letter-spacing:-0.025em; margin:0;">Portal de Acceso Oficial</h1>
-                <p style="font-size:0.82rem; color:#64748b; margin-top:4px; font-weight:500;">Clubes Deportivos, Gimnasios y Centros de Entrenamiento</p>
+            <div id="gsisLoginBrand24" class="gsis-login-banner">
+                <div class="gsis-login-emblem">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="38" height="38" style="display:block; flex-shrink:0;" aria-label="G-SIS">
+                        <defs>
+                            <linearGradient id="gsisLoginGradHtml" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#0284c7"/>
+                                <stop offset="52%" stop-color="#0ea5e9"/>
+                                <stop offset="100%" stop-color="#38bdf8"/>
+                            </linearGradient>
+                        </defs>
+                        <g transform="translate(50 50) skewX(-7) translate(-50 -50)" fill="url(#gsisLoginGradHtml)">
+                            <path d="M58 17 H38 C24 17 17 25 17 39 V57 L28 49 V39 C28 31 32 27 40 27 H53 Z"/>
+                            <path d="M64 17 H79 L73 29 H58 Z"/>
+                            <path d="M18 64 L29 56 V61 C29 69 33 73 41 73 H59 C64 73 67 70 69 65 L72 56 H48 V46 H83 L78 67 C75 78 68 83 56 83 H38 C25 83 18 76 18 64 Z"/>
+                        </g>
+                    </svg>
+                </div>
+                <div class="gsis-login-copy">
+                    <h1 class="gsis-wordmark">G<span class="gsis-dash">-</span>SIS</h1>
+                    <p class="gsis-login-sub">Sistema Integral de Gestión</p>
+                </div>
             </div>
 
             <div class="login-tabs">
                 <button type="button" class="login-tab active" id="btnTabUsuario" onclick="cambiarPestanaLogin('usuario')">
-                    👤 Deportista / Socio
+                    👤 Paciente / Socio
                 </button>
                 <button type="button" class="login-tab" id="btnTabAdmin" onclick="cambiarPestanaLogin('admin')">
-                    👑 Admin / Comercio
+                    👑 Profesional / Admin
                 </button>
             </div>
 
             <div id="cajaErrorLogin" class="login-error-box hidden"></div>
 
-            <!-- 1. FORMULARIO PARA DEPORTISTA / SOCIO (POR CÓDIGO PERSONAL) -->
             <form id="formLoginUsuario" onsubmit="iniciarSesionConCodigo(event)">
                 <div class="field" style="text-align:left; margin-bottom:1.15rem;">
                     <label style="color:#334155; font-size:0.7rem; font-weight:700; text-transform:uppercase; display:block; margin-bottom:0.35rem;">Tu Código Personal de Acceso *</label>
                     <input type="text" id="inputCodigoUsuario" class="input-codigo-acceso" placeholder="CÓDIGO-XXXX" required autocomplete="off">
                     <small style="color:#64748b; font-size:0.75rem; margin-top:6px; display:block; text-align:center; line-height:1.45;">
-                        Ingresá el código que te brindó tu Club o Gimnasio para acceder a tus rutinas, videos y evolución.
+                        Ingresá el código que te brindó tu Consultorio, Gimnasio o Club para acceder a tu ficha.
                     </small>
                 </div>
                 <button type="submit" class="btn btn-primary" style="width:100%; min-height:46px; font-size:0.9rem; background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border:none; border-radius:12px; font-weight:700; cursor:pointer;">
@@ -192,11 +257,10 @@
                 </button>
             </form>
 
-            <!-- 2. FORMULARIO PARA COMERCIO / CLUB / ADMIN PRINCIPAL -->
             <form id="formLoginAdmin" class="hidden" onsubmit="iniciarSesionComoAdmin(event)">
                 <div class="field" style="text-align:left; margin-bottom:0.85rem;">
                     <label style="color:#334155; font-size:0.7rem; font-weight:700; text-transform:uppercase; display:block; margin-bottom:0.35rem;">Usuario de Administración *</label>
-                    <input type="text" id="inputAdminUser" class="login-input-std" placeholder="Usuario del comercio o Admin General" required autocomplete="username">
+                    <input type="text" id="inputAdminUser" class="login-input-std" placeholder="Usuario del comercio o profesional" required autocomplete="username">
                 </div>
                 <div class="field" style="text-align:left; margin-bottom:1.2rem;">
                     <label style="color:#334155; font-size:0.7rem; font-weight:700; text-transform:uppercase; display:block; margin-bottom:0.35rem;">Contraseña *</label>
@@ -208,20 +272,28 @@
             </form>
         </div>
 
-        <!-- ===============================================================
-             VISTA 2: HUB CENTRAL DEL ADMIN PRINCIPAL (SELECTOR DE COMERCIOS)
-             (Solo se muestra cuando ingresa el Admin Principal de todos los comercios)
-             =============================================================== -->
+        <!-- VISTA 2: HUB CENTRAL SUPERADMIN -->
         <div id="vistaHubSuperAdmin" class="hidden">
+            <div id="gsisHubBadge24" class="gsis-hub-bar">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="22" height="22" style="display:block; flex-shrink:0;" aria-label="G-SIS">
+                    <g transform="translate(50 50) skewX(-7) translate(-50 -50)" fill="url(#gsisLoginGradHtml)">
+                        <path d="M58 17 H38 C24 17 17 25 17 39 V57 L28 49 V39 C28 31 32 27 40 27 H53 Z"/>
+                        <path d="M64 17 H79 L73 29 H58 Z"/>
+                        <path d="M18 64 L29 56 V61 C29 69 33 73 41 73 H59 C64 73 67 70 69 65 L72 56 H48 V46 H83 L78 67 C75 78 68 83 56 83 H38 C25 83 18 76 18 64 Z"/>
+                    </g>
+                </svg>
+                <span>G<span class="gsis-dash">-</span>SIS • PANEL CENTRAL</span>
+            </div>
+
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; padding-bottom:1rem; border-bottom:1px solid #e2e8f0;">
                 <div>
                     <span class="badge badge-purple" style="font-size:0.68rem;">👑 ADMINISTRADOR GENERAL DE COMERCIOS</span>
-                    <h2 style="font-size:1.35rem; font-weight:800; color:#0f172a; margin-top:3px;">Seleccioná a qué Club o Gimnasio entrar</h2>
+                    <h2 style="font-size:1.35rem; font-weight:800; color:#0f172a; margin-top:3px;">Seleccioná a qué Espacio entrar</h2>
                     <small style="color:#64748b; font-size:0.78rem;">Cada comercio tiene su propio usuario, logo y módulos independientes.</small>
                 </div>
                 <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
                     <button type="button" class="btn btn-primary btn-sm" onclick="abrirModalCrearOEditarComercio(null)">
-                        <i class="ri-add-circle-line"></i> + Nuevo Club / Gimnasio
+                        <i class="ri-add-circle-line"></i> + Nuevo Espacio / Comercio
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="salirDelHubAlLoginGenerico()">
                         <i class="ri-logout-box-r-line"></i> Cerrar Sesión
@@ -239,5 +311,4 @@
 
     <script src="js/login.js"></script>
 </body>
-<!-- login.html • Versión Completa Multi-Deporte -->
 </html>
