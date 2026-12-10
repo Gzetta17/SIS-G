@@ -12755,3 +12755,71 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         };
     }
 })();
+// =========================================================================
+// 28. RENDER ATÓMICO DEL HUB SUPERADMIN (1 SOLA CONSULTA, SIN SALTOS)
+//     Pegar al final de js/login.js (debajo del Bloque 27)
+// =========================================================================
+(function () {
+    if (window.__cdmHubAtomico28) return;
+    window.__cdmHubAtomico28 = true;
+
+    let cachePromesaLista28 = null;
+    let renderSeq28 = 0;
+
+    if (typeof obtenerListaCompletaComerciosCDM === "function") {
+        const _origLista28 = obtenerListaCompletaComerciosCDM;
+        obtenerListaCompletaComerciosCDM = async function () {
+            if (window.__cdmRenderizandoHub28) {
+                if (!cachePromesaLista28) {
+                    cachePromesaLista28 = Promise.resolve(_origLista28.apply(this, arguments));
+                }
+                return cachePromesaLista28;
+            }
+            return _origLista28.apply(this, arguments);
+        };
+    }
+
+    if (typeof mostrarHubSelectorDeComercios === "function") {
+        const _origHub28 = mostrarHubSelectorDeComercios;
+        mostrarHubSelectorDeComercios = async function () {
+            const miSeq = ++renderSeq28;
+            const grid = document.getElementById("gridTarjetasComerciosHub");
+            if (grid) {
+                grid.style.visibility = "hidden";
+                grid.innerHTML = "";
+                grid.scrollTop = 0;
+            }
+
+            window.__cdmRenderizandoHub28 = true;
+            cachePromesaLista28 = null;
+
+            try {
+                await _origHub28.apply(this, arguments);
+            } finally {
+                if (miSeq === renderSeq28) {
+                    window.__cdmRenderizandoHub28 = false;
+                    cachePromesaLista28 = null;
+                    if (grid) {
+                        grid.scrollTop = 0;
+                        requestAnimationFrame(() => {
+                            grid.scrollTop = 0;
+                            grid.style.visibility = "visible";
+                        });
+                    }
+                }
+            }
+        };
+    }
+
+    if (typeof salirDelHubAlLoginGenerico === "function") {
+        const _origSalir28 = salirDelHubAlLoginGenerico;
+        salirDelHubAlLoginGenerico = function () {
+            const grid = document.getElementById("gridTarjetasComerciosHub");
+            if (grid) {
+                grid.innerHTML = "";
+                grid.scrollTop = 0;
+            }
+            return _origSalir28.apply(this, arguments);
+        };
+    }
+})();
