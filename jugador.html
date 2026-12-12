@@ -17,7 +17,7 @@
         var unifKG = !!(lic.configKineGym && lic.configKineGym.modoKineGym && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length));
         if (m.futbol === false) h.setAttribute("data-mod-futbol", "0");
         if (m.hockey === false) h.setAttribute("data-mod-hockey", "0");
-        if (m.gym === false || unifKG) h.setAttribute("data-mod-gym", "0");
+        if ((m.gym === false && !m.crossfit) || unifKG) h.setAttribute("data-mod-gym", "0");
     })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

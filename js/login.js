@@ -1,11 +1,10 @@
 /**
  * login.js - Sistema Oficial Multi-Sede de Autenticación, Selector de Comercios/Clubes y Blindaje
  * - Login 100% Genérico Neutro (Sin marca fija de ningún club en la portada)
- * - Si ingresa el Admin Principal (gonzalo / admin): abre el Hub Selector de Todos los Comercios, Clubes y Gimnasios
- * - Si ingresa el Usuario de un Comercio/Club/Gimnasio específico: abre directamente el sistema de ese comercio con su logo y módulos
- * - Si ingresa un Deportista/Socio con su Código Personal: detecta su club/gimnasio y abre su ficha en Modo Cápsula
+ * - Si ingresa el Admin Principal (gonzalo / superadmin): abre el Hub Selector de Comercios
+ * - Si ingresa el Usuario de un Comercio/Club/Gimnasio específico: abre directamente ese comercio
+ * - Si ingresa un Deportista/Socio con su Código Personal: detecta su sede y abre su ficha
  */
-
 
 const CREDENCIALES_ADMIN = {
     usuario: "cdm",
@@ -44,7 +43,6 @@ function obtenerMapaLocalClubesCDM() {
     } catch {
         mapa = {};
     }
-    // Asegurar que exista siempre al menos CDM como primer cliente del catálogo
     if (!mapa[CLAVE_CLUB_DEFECTO_CDM]) {
         mapa[CLAVE_CLUB_DEFECTO_CDM] = {
             claveClub: CLAVE_CLUB_DEFECTO_CDM,
@@ -61,7 +59,7 @@ function obtenerMapaLocalClubesCDM() {
                 siglaCodigo: "CDM",
                 logoUrl: "/img/logo.png",
                 planActivo: "completo",
-                modulos: { futbol: true, hockey: true, gym: true },
+                modulos: { futbol: true, hockey: true, gym: true, gymTradicional: true, crossfit: false },
                 adminUsuario: "cdm",
                 adminClave: "cdm2026",
                 estadoServicio: "activo"
@@ -128,7 +126,9 @@ function obtenerLicenciaConfigCDM() {
         modulos: {
             futbol: true,
             hockey: true,
-            gym: true
+            gym: true,
+            gymTradicional: true,
+            crossfit: false
         },
         deportesExtra: [],
         adminUsuario: "cdm",
@@ -139,6 +139,13 @@ function obtenerLicenciaConfigCDM() {
         const guardado = JSON.parse(localStorage.getItem(STORAGE_LICENCIA_KEY));
         if (!guardado || typeof guardado !== "object") return defecto;
         const userNorm = (guardado.adminUsuario || "cdm").toLowerCase() === "admin" ? "cdm" : (guardado.adminUsuario || "cdm").toLowerCase();
+        const mRaw = guardado.modulos || {};
+        const crossfit = Boolean(mRaw.crossfit);
+        const gymTradicional = mRaw.gymTradicional !== undefined
+            ? Boolean(mRaw.gymTradicional)
+            : Boolean(mRaw.gym !== undefined ? mRaw.gym : defecto.modulos.gym);
+        const gym = Boolean(gymTradicional || crossfit);
+
         return {
             ...defecto,
             ...guardado,
@@ -147,7 +154,10 @@ function obtenerLicenciaConfigCDM() {
             deportesExtra: Array.isArray(guardado.deportesExtra) ? guardado.deportesExtra : [],
             modulos: {
                 ...defecto.modulos,
-                ...(guardado.modulos || {})
+                ...mRaw,
+                gym,
+                gymTradicional,
+                crossfit
             }
         };
     } catch {
@@ -177,10 +187,12 @@ function limpiarNombreDeporteExtraLogin(raw) {
 function obtenerPaginaInicialSegunModulos(lic) {
     const mod = lic?.modulos || { futbol: true, hockey: true, gym: true };
     const extras = Array.isArray(lic?.deportesExtra) ? lic.deportesExtra : [];
-    const totalActivos = (mod.futbol ? 1 : 0) + (mod.hockey ? 1 : 0) + (mod.gym ? 1 : 0) + extras.length;
+    const profs = Array.isArray(lic?.profesionesHabilitadas) ? lic.profesionesHabilitadas : [];
+    const usaGymMotor = Boolean(mod.gym || mod.gymTradicional || mod.crossfit);
+    const totalActivos = (mod.futbol ? 1 : 0) + (mod.hockey ? 1 : 0) + (usaGymMotor ? 1 : 0) + extras.length;
 
-    if (totalActivos === 1) {
-        if (mod.gym) return "gym.html";
+    if (profs.length === 0 && totalActivos === 1) {
+        if (usaGymMotor) return "gym.html";
         if (mod.futbol) return "futbol.html";
         if (mod.hockey) return "hockey.html";
         if (extras.length === 1) {
@@ -194,11 +206,11 @@ function aplicarLicenciaYModulosCDM() {
     const path = window.location.pathname.toLowerCase();
     const esPaginaLogin = path.includes("login.html") || document.body.classList.contains("login-page");
 
-    // IMPORTANTE: En login.html NO se aplica el nombre ni el logo de CDM para que el Login sea siempre 100% Genérico
     if (esPaginaLogin) return;
 
     const lic = obtenerLicenciaConfigCDM();
     const mod = lic.modulos || { futbol: true, hockey: true, gym: true };
+    const usaGymMotor = Boolean(mod.gym || mod.gymTradicional || mod.crossfit);
 
     // 1. Actualizar Nombre y Logo del Comercio/Club activo en las páginas internas
     document.querySelectorAll(".sidebar-brand-text h1").forEach(el => {
@@ -218,7 +230,7 @@ function aplicarLicenciaYModulosCDM() {
         topTitleIndex.innerHTML = `${lic.nombreEntidad} <span class="cat-active-pill">${lic.subtituloEntidad || "Panel Oficial"}</span>`;
     }
 
-    // 2. Ocultar del Sidebar y de las Tarjetas del Index los módulos base no contratados (respetando deportes extra)
+    // 2. Ocultar del Sidebar y de las Tarjetas del Index los módulos base no contratados
     document.querySelectorAll('.sidebar-nav a[href="futbol.html"], .sports-showcase-grid a[href="futbol.html"]').forEach(el => {
         el.classList.toggle("hidden", !mod.futbol);
     });
@@ -226,10 +238,10 @@ function aplicarLicenciaYModulosCDM() {
         el.classList.toggle("hidden", !mod.hockey);
     });
     document.querySelectorAll('.sidebar-nav a[href*="gym.html"], .sports-showcase-grid a[href*="gym.html"]').forEach(el => {
-        el.classList.toggle("hidden", !mod.gym);
+        el.classList.toggle("hidden", !usaGymMotor);
     });
 
-    // 3. Si es el administrador de un comercio específico (NO SuperAdmin) y entra a un módulo que no contrató, llevarlo a su módulo activo
+    // 3. Si es el administrador de un comercio específico y entra a un módulo no contratado, redirigir
     const sesion = obtenerSesionActivaCDM();
     const depParam = new URLSearchParams(window.location.search).get("deporte");
     if (sesion && !sesion.esSuperAdmin) {
@@ -241,7 +253,7 @@ function aplicarLicenciaYModulosCDM() {
             window.location.replace(obtenerPaginaInicialSegunModulos(lic));
             return;
         }
-        if (path.includes("gym.html") && !mod.gym) {
+        if (path.includes("gym.html") && !usaGymMotor) {
             window.location.replace(obtenerPaginaInicialSegunModulos(lic));
             return;
         }
@@ -294,7 +306,8 @@ async function mostrarHubSelectorDeComercios() {
 
     grid.innerHTML = lista.map(c => {
         const lic = c.licenciaConfig || {};
-        const mod = lic.modulos || { futbol: true, hockey: true, gym: true };
+        const mod = lic.modulos || { futbol: true, hockey: true, gym: true, gymTradicional: true, crossfit: false };
+        const usaGymTrad = mod.gymTradicional !== undefined ? Boolean(mod.gymTradicional) : Boolean(mod.gym);
         const nombre = lic.nombreEntidad || c.claveClub;
         const sub = lic.subtituloEntidad || "Sede Oficial";
         const sigla = (lic.siglaCodigo || "CDM").toUpperCase();
@@ -320,7 +333,8 @@ async function mostrarHubSelectorDeComercios() {
                 <div style="display:flex; gap:0.3rem; flex-wrap:wrap;">
                     ${mod.futbol ? `<span class="badge badge-celeste" style="font-size:0.65rem;">⚽ Fútbol</span>` : ""}
                     ${mod.hockey ? `<span class="badge badge-celeste" style="font-size:0.65rem;">🏑 Hockey</span>` : ""}
-                    ${mod.gym ? `<span class="badge badge-celeste" style="font-size:0.65rem;">🏋️ Gimnasio</span>` : ""}
+                    ${usaGymTrad ? `<span class="badge badge-celeste" style="font-size:0.65rem;">🏋️ Gimnasio</span>` : ""}
+                    ${mod.crossfit ? `<span class="badge badge-warn" style="font-size:0.65rem;">🔥 CrossFit / Box</span>` : ""}
                     ${(lic.deportesExtra || []).map(d => `<span class="badge badge-celeste" style="font-size:0.65rem;">${d}</span>`).join("")}
                     <span class="badge badge-purple" style="font-size:0.65rem;">👥 ${c.cantidadPersonas || 0} activos</span>
                 </div>
@@ -403,6 +417,7 @@ function seleccionarPresetEnModalComercio(plan) {
     const chkF = document.getElementById("mcModFutbol");
     const chkH = document.getElementById("mcModHockey");
     const chkG = document.getElementById("mcModGym");
+    const chkCF = document.getElementById("mcModCrossfit");
     const inpPlan = document.getElementById("mcPlanActivo");
     if (inpPlan) inpPlan.value = plan;
 
@@ -410,14 +425,44 @@ function seleccionarPresetEnModalComercio(plan) {
         if (chkF) chkF.checked = false;
         if (chkH) chkH.checked = false;
         if (chkG) chkG.checked = true;
+        if (chkCF) chkCF.checked = false;
+    } else if (plan === "solo_crossfit") {
+        if (chkF) chkF.checked = false;
+        if (chkH) chkH.checked = false;
+        if (chkG) chkG.checked = false;
+        if (chkCF) chkCF.checked = true;
+    } else if (plan === "gym_crossfit") {
+        if (chkF) chkF.checked = false;
+        if (chkH) chkH.checked = false;
+        if (chkG) chkG.checked = true;
+        if (chkCF) chkCF.checked = true;
     } else if (plan === "solo_deportes") {
         if (chkF) chkF.checked = true;
         if (chkH) chkH.checked = true;
         if (chkG) chkG.checked = false;
+        if (chkCF) chkCF.checked = false;
     } else {
         if (chkF) chkF.checked = true;
         if (chkH) chkH.checked = true;
         if (chkG) chkG.checked = true;
+        if (chkCF) chkCF.checked = false;
+    }
+
+    // Destildar profesiones / consultorio al elegir un preset deportivo, Gym o CrossFit
+    const modalEl = document.getElementById("modalSuperAdminCDM");
+    if (modalEl) {
+        modalEl.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+            const meta = `${chk.id} ${chk.name} ${chk.className} ${chk.value}`.toLowerCase();
+            if (/prof|consult|salud|psico|kine|quiro|nutri/.test(meta)) {
+                chk.checked = false;
+            }
+        });
+        modalEl.querySelectorAll('input[type="text"]').forEach(inp => {
+            const meta = `${inp.id} ${inp.name} ${inp.className}`.toLowerCase();
+            if (/prof|especialid/.test(meta)) {
+                inp.value = "";
+            }
+        });
     }
 }
 
@@ -458,11 +503,15 @@ async function abrirModalCrearOEditarComercio(claveClubEditar = null) {
         siglaCodigo: "GYM",
         logoUrl: "/img/logo.png",
         planActivo: "solo_gym",
-        modulos: { futbol: false, hockey: false, gym: true },
+        modulos: { futbol: false, hockey: false, gym: true, gymTradicional: true, crossfit: false },
         adminUsuario: "",
         adminClave: "",
         estadoServicio: "activo"
     };
+
+    const usaGymTradModal = lic.modulos?.gymTradicional !== undefined
+        ? Boolean(lic.modulos.gymTradicional)
+        : Boolean(lic.modulos?.gym);
 
     let modal = document.getElementById("modalSuperAdminCDM");
     if (!modal) {
@@ -524,9 +573,15 @@ async function abrirModalCrearOEditarComercio(claveClubEditar = null) {
                     <label style="font-size:0.71rem; font-weight:700; color:var(--ink-500); text-transform:uppercase; display:block; margin-bottom:0.5rem;">
                         2. ¿Qué Módulos usa este Cliente? (Seleccioná un Plan o tildá a medida)
                     </label>
-                    <div class="grid-3" style="margin-bottom:0.75rem;">
+                    <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.75rem;">
                         <button type="button" class="btn btn-secondary btn-sm" onclick="seleccionarPresetEnModalComercio('solo_gym')">
                             🏋️ Solo Gimnasio ($300k)
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="seleccionarPresetEnModalComercio('solo_crossfit')">
+                            🔥 Solo CrossFit ($300k)
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="seleccionarPresetEnModalComercio('gym_crossfit')">
+                            🏋️🔥 Gym + CrossFit
                         </button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="seleccionarPresetEnModalComercio('solo_deportes')">
                             ⚽🏑 Solo Deportes ($500k)
@@ -536,7 +591,7 @@ async function abrirModalCrearOEditarComercio(claveClubEditar = null) {
                         </button>
                     </div>
                     <input type="hidden" id="mcPlanActivo" value="${lic.planActivo || 'completo'}">
-                    <div class="grid-3">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:0.5rem;">
                         <label style="display:flex; align-items:center; gap:0.5rem; background:var(--surface-solid); border:1px solid var(--line-strong); padding:0.6rem 0.8rem; border-radius:12px; cursor:pointer; font-weight:600; font-size:0.83rem;">
                             <input type="checkbox" id="mcModFutbol" style="width:18px; height:18px; min-height:auto;" ${lic.modulos?.futbol ? "checked" : ""}>
                             <span>⚽ Fútbol</span>
@@ -546,8 +601,12 @@ async function abrirModalCrearOEditarComercio(claveClubEditar = null) {
                             <span>🏑 Hockey</span>
                         </label>
                         <label style="display:flex; align-items:center; gap:0.5rem; background:var(--surface-solid); border:1px solid var(--line-strong); padding:0.6rem 0.8rem; border-radius:12px; cursor:pointer; font-weight:600; font-size:0.83rem;">
-                            <input type="checkbox" id="mcModGym" style="width:18px; height:18px; min-height:auto;" ${lic.modulos?.gym ? "checked" : ""}>
+                            <input type="checkbox" id="mcModGym" style="width:18px; height:18px; min-height:auto;" ${usaGymTradModal ? "checked" : ""}>
                             <span>🏋️ Gimnasio</span>
+                        </label>
+                        <label style="display:flex; align-items:center; gap:0.5rem; background:var(--surface-solid); border:1px solid var(--line-strong); padding:0.6rem 0.8rem; border-radius:12px; cursor:pointer; font-weight:600; font-size:0.83rem;">
+                            <input type="checkbox" id="mcModCrossfit" style="width:18px; height:18px; min-height:auto;" ${lic.modulos?.crossfit ? "checked" : ""}>
+                            <span>🔥 CrossFit / Box</span>
                         </label>
                     </div>
 
@@ -631,7 +690,9 @@ async function guardarComercioDesdeModal(e, claveClubExistente = "") {
     e.preventDefault();
     const futbol = Boolean(document.getElementById("mcModFutbol")?.checked);
     const hockey = Boolean(document.getElementById("mcModHockey")?.checked);
-    const gym = Boolean(document.getElementById("mcModGym")?.checked);
+    const gymTradicional = Boolean(document.getElementById("mcModGym")?.checked);
+    const crossfit = Boolean(document.getElementById("mcModCrossfit")?.checked);
+    const gym = Boolean(gymTradicional || crossfit);
     const deportesExtra = (document.getElementById("mcDeportesExtra")?.value || "")
         .split(",")
         .map(s => s.trim())
@@ -660,14 +721,14 @@ async function guardarComercioDesdeModal(e, claveClubExistente = "") {
         nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") + "_" + Math.floor(100 + Math.random() * 899)
     );
 
-    const nuevaLicencia = {
+  const nuevaLicencia = {
         claveClub: claveFinal,
         nombreEntidad: nombre,
         subtituloEntidad: subtitulo,
         siglaCodigo: sigla,
         logoUrl,
         planActivo,
-        modulos: { futbol, hockey, gym },
+        modulos: { futbol, hockey, gym, gymTradicional, crossfit },
         deportesExtra,
         adminUsuario,
         adminClave,
@@ -675,7 +736,6 @@ async function guardarComercioDesdeModal(e, claveClubExistente = "") {
     };
 
     if (!claveClubExistente) {
-        // Es un comercio nuevo: lo guardamos limpio en el mapa local y en el servidor
         const mapa = obtenerMapaLocalClubesCDM();
         mapa[claveFinal] = {
             claveClub: claveFinal,
@@ -699,7 +759,6 @@ async function guardarComercioDesdeModal(e, claveClubExistente = "") {
             } catch {}
         }
     } else {
-        // Es edición de un comercio existente
         const mapa = obtenerMapaLocalClubesCDM();
         if (mapa[claveFinal]) {
             mapa[claveFinal].licenciaConfig = nuevaLicencia;
@@ -762,10 +821,15 @@ async function enviarCredencialesDeComercioEspecificoWA(claveClub) {
     const base = window.location.origin && window.location.origin !== "null" ? window.location.origin : "http://localhost:3000";
     const link = `${base}/login.html`;
 
+    const usaGymTrad = lic.modulos?.gymTradicional !== undefined
+        ? Boolean(lic.modulos.gymTradicional)
+        : Boolean(lic.modulos?.gym);
+
     const modTxt = [
         lic.modulos?.futbol ? "⚽ Fútbol" : null,
         lic.modulos?.hockey ? "🏑 Hockey" : null,
-        lic.modulos?.gym ? "🏋️ Gimnasio & Salud" : null,
+        usaGymTrad ? "🏋️ Gimnasio & Salud" : null,
+        lic.modulos?.crossfit ? "🔥 CrossFit / Box" : null,
         ...(Array.isArray(lic.deportesExtra) ? lic.deportesExtra : [])
     ].filter(Boolean).join(" + ");
 
@@ -773,7 +837,7 @@ async function enviarCredencialesDeComercioEspecificoWA(claveClub) {
     msg += `----------------------------------\n`;
     msg += `Hola, ya está activa tu cuenta exclusiva para administrar *${lic.nombreEntidad}*:\n\n`;
     msg += `🔗 *Link de Ingreso:* ${link}\n`;
-    msg += `👑 *Solapa:* Admin / Comercio\n`;
+    msg += `👑 *Solapa:* Profesional / Admin\n`;
     msg += `• *Usuario:* ${lic.adminUsuario === "admin" ? "cdm" : lic.adminUsuario}\n`;
     msg += `• *Contraseña:* ${lic.adminClave}\n\n`;
     msg += `📦 *Módulos Habilitados:* ${modTxt}\n`;
@@ -915,8 +979,6 @@ async function iniciarSesionComoAdmin(e) {
     const user = (document.getElementById("inputAdminUser")?.value || "").trim().toLowerCase();
     const pass = (document.getElementById("inputAdminPass")?.value || "").trim();
 
-    // 1. SI ES EL ADMIN PRINCIPAL DE TODOS LOS COMERCIOS (gonzalo / admin / superadmin):
-    //    Abre el Hub Selector de Comercios, Clubes y Gimnasios para elegir a cuál entrar o crear uno nuevo
     if (CREDENCIALES_SUPERADMIN.usuarios.includes(user) && CREDENCIALES_SUPERADMIN.claves.includes(pass)) {
         asegurarCodigosEnStorage();
         sessionStorage.setItem(STORAGE_SESION_KEY, JSON.stringify({
@@ -929,8 +991,6 @@ async function iniciarSesionComoAdmin(e) {
         return;
     }
 
-    // 2. SI ES EL USUARIO DE UN COMERCIO / CLUB / GIMNASIO ESPECÍFICO (Ej: 'cdm' o 'olympo'):
-    //    Detecta a qué comercio pertenece y abre directamente ese comercio con su logo y módulos
     if (window.location.protocol !== "file:") {
         try {
             const resp = await fetch("/api/cdm/auth-admin", {
@@ -959,7 +1019,6 @@ async function iniciarSesionComoAdmin(e) {
         } catch {}
     }
 
-    // 3. Búsqueda en el catálogo local de comercios (Si coincide usuario y clave del comercio, entra directo al comercio)
     const mapaLocal = obtenerMapaLocalClubesCDM();
     const encontradoLocal = Object.values(mapaLocal).find(c => {
         const u = (c.licenciaConfig?.adminUsuario || "cdm").toLowerCase();
@@ -995,7 +1054,6 @@ async function iniciarSesionConCodigo(e) {
     const rawInput = (document.getElementById("inputCodigoUsuario")?.value || "").trim().toUpperCase();
     const limpioInput = rawInput.replace(/[^A-Z0-9]/g, "");
 
-    // 1. Buscar el código en todos los clubes/gimnasios del servidor
     if (window.location.protocol !== "file:") {
         try {
             const resp = await fetch("/api/cdm/auth-codigo", {
@@ -1012,7 +1070,6 @@ async function iniciarSesionConCodigo(e) {
         } catch {}
     }
 
-    // 2. Buscar también en el mapa local de comercios por si está trabajando local
     let personas = asegurarCodigosEnStorage();
     let encontrado = personas.find(p => {
         if (!p || !p.activo || !p.codigoAcceso) return false;
@@ -1059,7 +1116,6 @@ async function iniciarSesionConCodigo(e) {
     sessionStorage.setItem("cdm_socio_dni_activo", encontrado.dni);
     window.location.href = `jugador.html?id=${encontrado.id}`;
 }
-
 // =========================================================================
 // 3. MOTOR DE CARGA DE AVANCES SINCRONIZADO (USUARIO + ENTRENADOR/ADMIN)
 // =========================================================================
@@ -6342,9 +6398,10 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
 
     const nombre = (document.getElementById("mcNombreEntidad")?.value || "").trim();
     const subtitulo = (document.getElementById("mcSubtituloEntidad")?.value || "").trim();
+const crossfit = Boolean(document.getElementById("mcModCrossfit")?.checked);
 
-    // Si destildó todos los deportes/gym y se olvidó de tildar la casilla de profesión, deducirla del nombre (ej. "Psicólogo...")
-    const tieneDeporteOGym = Boolean(futbol || hockey || gym || deportesExtra.length > 0);
+    // Si destildó todos los deportes/gym/crossfit y se olvidó de tildar la casilla de profesión, deducirla del nombre
+    const tieneDeporteOGym = Boolean(futbol || hockey || gym || crossfit || deportesExtra.length > 0);
     if (!tieneDeporteOGym && todasLasProfesiones.length === 0) {
         const nomLower = nombre.toLowerCase();
         if (nomLower.includes("psic") || nomLower.includes("terap")) todasLasProfesiones = ["Psicología"];
@@ -6352,18 +6409,21 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         else if (nomLower.includes("quiro")) todasLasProfesiones = ["Quiropraxia"];
         else if (nomLower.includes("nutri")) todasLasProfesiones = ["Nutrición"];
         else {
-            alert("⚠️ Seleccioná al menos 1 especialidad de salud (ej: 🧠 Psicología) o 1 deporte/gimnasio.");
+            alert("⚠️ Seleccioná al menos 1 especialidad de salud (ej: 🧠 Psicología) o 1 deporte/gimnasio/CrossFit.");
             return;
         }
     }
-
-    const adminUsuario = (document.getElementById("mcAdminUsuario")?.value || "").trim().toLowerCase();
+const adminUsuario = (document.getElementById("mcAdminUsuario")?.value || "").trim().toLowerCase();
     const adminClave = (document.getElementById("mcAdminClave")?.value || "").trim();
 
     if (CREDENCIALES_SUPERADMIN.usuarios.includes(adminUsuario)) {
         alert("⚠️ El usuario '" + adminUsuario + "' está reservado para el Administrador General. Elegí un usuario propio para este profesional o comercio.");
         return;
     }
+
+    const gymTradicionalFinal = Boolean(document.getElementById("mcModGym")?.checked);
+    const crossfitFinal = Boolean(document.getElementById("mcModCrossfit")?.checked);
+    const gymMotorFinal = Boolean(gymTradicionalFinal || crossfitFinal);
 
     let sigla = (document.getElementById("mcSiglaCodigo")?.value.trim() || "PAC").toUpperCase();
     if (!tieneDeporteOGym && (sigla === "GYM" || sigla === "CDM")) {
@@ -6390,11 +6450,14 @@ guardarComercioDesdeModal = async function (e, claveClubExistente = "") {
         modulos: {
             futbol,
             hockey,
-            gym,
+            gym: gymMotorFinal,
+            gymTradicional: gymTradicionalFinal,
+            crossfit: crossfitFinal,
             consultorio: todasLasProfesiones.length > 0
         },
         deportesExtra,
         profesionesHabilitadas: todasLasProfesiones,
+        ...(todasLasProfesiones.length === 0 ? { configKineGym: { modoKineGym: false } } : {}),
         bloquearCobranza,
         modoComplejidad,
         adminUsuario,
@@ -6491,10 +6554,6 @@ mostrarHubSelectorDeComercios = async function () {
 };
 // =========================================================================
 // 13. LOGO GENÉRICO AUTOMÁTICO PARA COMERCIOS Y CONSULTORIOS NUEVOS
-//     - ELIMINA EL ESCUDO DEL CLUB (/img/logo.png) DE LOS COMERCIOS QUE NO SON CDM
-//     - GENERA UN ÍCONO GENÉRICO NEUTRO CON LA SIGLA DEL COMERCIO HASTA QUE SUBAN UNO
-//     - AGREGA EL BOTÓN "🗑️ QUITAR LOGO (USAR GENÉRICO)" EN EL MODAL DEL COMERCIO
-// Pegar al final de login.js
 // =========================================================================
 
 function esLogoPorDefectoDelClubCDM13(url = "") {
@@ -6502,18 +6561,24 @@ function esLogoPorDefectoDelClubCDM13(url = "") {
     return !limpio || limpio === "/img/logo.png" || limpio === "img/logo.png" || limpio === "logo.png" || limpio === "generico";
 }
 
-// Genera un ícono SVG neutro y moderno (en Data URI) para cualquier comercio o consultorio que no tenga logo propio
 function generarLogoGenericoSVGComercio13(lic = {}) {
     const sigla = String(lic.siglaCodigo || lic.nombreEntidad || "APP")
         .replace(/[^a-zA-Z0-9]/g, "")
         .toUpperCase()
         .slice(0, 3) || "PRO";
 
-    const esSoloConsultorio = lic.planActivo === "solo_consultorio" ||
-        (!lic.modulos?.futbol && !lic.modulos?.hockey && !lic.modulos?.gym);
+    const esSoloCrossfit = Boolean(
+        lic.modulos?.crossfit &&
+        !lic.modulos?.futbol &&
+        !lic.modulos?.hockey &&
+        !lic.modulos?.gym
+    );
 
-    const color1 = esSoloConsultorio ? "#0d9488" : "#0284c7";
-    const color2 = esSoloConsultorio ? "#115e59" : "#0f172a";
+    const esSoloConsultorio = lic.planActivo === "solo_consultorio" ||
+        (!lic.modulos?.futbol && !lic.modulos?.hockey && !lic.modulos?.gym && !lic.modulos?.crossfit);
+
+    const color1 = esSoloCrossfit ? "#ea580c" : (esSoloConsultorio ? "#0d9488" : "#0284c7");
+    const color2 = esSoloCrossfit ? "#1c1917" : (esSoloConsultorio ? "#115e59" : "#0f172a");
 
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
         <defs>
@@ -6531,11 +6596,9 @@ function generarLogoGenericoSVGComercio13(lic = {}) {
 
 function resolverLogoEfectivoComercio13(lic = {}, claveClub = "") {
     const clave = claveClub || lic?.claveClub || obtenerClaveClubActivoCDM();
-    // Solo el Club Deportivo Municipal original usa /img/logo.png por defecto
     if (clave === CLAVE_CLUB_DEFECTO_CDM) {
         return lic?.logoUrl || "/img/logo.png";
     }
-    // Para cualquier otro comercio: si no subieron un logo propio, usar el Logo Genérico Neutro
     if (esLogoPorDefectoDelClubCDM13(lic?.logoUrl)) {
         return generarLogoGenericoSVGComercio13(lic);
     }

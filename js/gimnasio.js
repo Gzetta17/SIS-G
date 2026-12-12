@@ -512,10 +512,23 @@ async function abrirModalReproductorEjercicio(idEx) {
     const modal = document.getElementById("modalVideoEjercicio");
     if (!modal) return;
 
-    const esLocal = Boolean(ex.esVideoLocal || String(ex.videoUrl || "").startsWith("idb://"));
-    const sinVideo = !ex.videoUrl || ex.videoUrl === "biomech://simulador";
-    const embedUrl = (!esLocal && !sinVideo) ? obtenerEmbedUrlVideo(ex.videoUrl) : "";
-    const esMp4 = /\.(mp4|webm|mov)$/i.test(embedUrl);
+    const urlOriginal = String(ex.videoUrl || "").trim();
+    const esLocal = Boolean(ex.esVideoLocal || urlOriginal.startsWith("idb://"));
+    const sinVideo = !urlOriginal || urlOriginal === "biomech://simulador";
+
+    // Conversor robusto para YouTube normal, youtu.be y YouTube Shorts
+    let embedUrl = "";
+    if (!esLocal && !sinVideo) {
+        const mYT = urlOriginal.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+        if (mYT && mYT[1]) {
+            embedUrl = `https://www.youtube.com/embed/${mYT[1]}?rel=0&modestbranding=1`;
+        } else {
+            embedUrl = typeof obtenerEmbedUrlVideo === "function" ? obtenerEmbedUrlVideo(urlOriginal) : urlOriginal;
+        }
+    }
+
+    const esMp4 = /\.(mp4|webm|mov)(\?.*)?$/i.test(embedUrl);
+    const esWebLink = !esLocal && /^https?:\/\//i.test(urlOriginal);
 
     const playerHTML = sinVideo ? "" : (esLocal || esMp4
         ? `<div class="video-iframe-container"><video id="reproductorVideoLocalModalCDM" src="${esMp4 ? embedUrl : ""}" controls autoplay playsinline></video></div>`
@@ -525,7 +538,10 @@ async function abrirModalReproductorEjercicio(idEx) {
     modal.innerHTML = `
         <div class="modal-window" style="max-width:720px;">
             <div class="modal-top">
-                <div><span class="badge ${esLocal ? "badge-ok" : "badge-celeste"}">${esLocal ? "📹 VIDEO PROPIO" : ex.grupo}</span><h3 style="margin-top:4px;">🎥 ${ex.nombre}</h3></div>
+                <div>
+                    <span class="badge ${esLocal ? "badge-ok" : "badge-celeste"}">${esLocal ? "📹 VIDEO PROPIO" : ex.grupo}</span>
+                    <h3 style="margin-top:4px;">🎥 ${ex.nombre}</h3>
+                </div>
                 <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
                     <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('${idIlust}').classList.toggle('hidden')"><i class="ri-body-scan-fill"></i> Ejemplo 1–4</button>
                     <button type="button" class="btn btn-secondary btn-sm col-admin-control" onclick="abrirModalVideotecaProCDM(${ex.id})">✏️ Editar</button>
@@ -536,7 +552,10 @@ async function abrirModalReproductorEjercicio(idEx) {
             <div id="${idIlust}" class="${sinVideo ? "" : "hidden"}">${generarBloqueAnimacionHombrecitosHTML(ex.nombre, ex.grupo)}</div>
             <div style="background:var(--cdm-50); border:1px solid var(--line-celeste); padding:0.8rem; border-radius:12px; margin:0.7rem 0; font-size:0.83rem;"><b>✅ Clave Técnica:</b> ${ex.clavesTecnicas}</div>
             <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
-                <button type="button" class="btn btn-secondary btn-sm col-admin-control" onclick="cerrarModalVideoEjercicio(); insertarEjercicioDeVideotecaEnRutina(${ex.id});">➕ Usar en Rutina</button>
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm col-admin-control" onclick="cerrarModalVideoEjercicio(); insertarEjercicioDeVideotecaEnRutina(${ex.id});">➕ Usar en Rutina</button>
+                    ${esWebLink ? `<a href="${urlOriginal}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><i class="ri-external-link-line"></i> Abrir en YouTube</a>` : ""}
+                </div>
                 <button type="button" class="btn btn-whatsapp btn-sm col-admin-control" onclick="enviarVideoEjercicioPorWhatsApp(${ex.id})"><i class="ri-whatsapp-line"></i> Enviar WA</button>
             </div>
         </div>
@@ -549,72 +568,6 @@ async function abrirModalReproductorEjercicio(idEx) {
         if (reg?.blob && pl) { pl.src = URL.createObjectURL(reg.blob); pl.play().catch(() => {}); }
     }
 }
-
-function renderizarVideotecaGym() {
-    const cont = document.getElementById("contenedorGridVideotecaGym") || document.getElementById("contenedorTarjetasVideotecaGym");
-    if (!cont) return;
-    cont.classList.add("videoteca-grid");
-    asegurarVideotecaCargada();
-
-    const q = (document.getElementById("inputBuscarVideoteca")?.value || "").toLowerCase().trim();
-    const grupo = (document.getElementById("filtroMusculoVideoteca") || document.getElementById("filtroGrupoVideoteca"))?.value || "TODOS";
-
-    let lista = [...baseVideoteca];
-    if (grupo !== "TODOS") lista = lista.filter(ex => ex.grupo === grupo || ex.grupoSecundario === grupo);
-    if (q) lista = lista.filter(ex => `${ex.nombre} ${ex.grupo} ${ex.equipo}`.toLowerCase().includes(q));
-
-    if (!lista.length) {
-        cont.innerHTML = `<div class="empty-box" style="grid-column:1/-1;"><p style="margin-bottom:0.7rem;">Sin ejercicios con este filtro.</p><button class="btn btn-primary btn-sm" onclick="abrirModalVideotecaProCDM()">+ Subir Video</button> <button class="btn btn-secondary btn-sm" onclick="restaurarVideosPorDefectoVideotecaCDM()">Restaurar Base</button></div>`;
-        return;
-    }
-
-    cont.innerHTML = lista.map(ex => {
-        const esLocal = Boolean(ex.esVideoLocal || String(ex.videoUrl || "").startsWith("idb://"));
-        return `
-            <div class="video-exercise-card">
-                <div class="video-thumb-box" onclick="abrirModalReproductorEjercicio(${ex.id})">
-                    <img src="${ex.imagenPreview || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=700&q=80'}" alt="${ex.nombre}">
-                    <div class="video-play-overlay"><div class="play-circle-btn"><i class="ri-play-fill"></i></div></div>
-                    <span class="badge ${esLocal ? "badge-ok" : "badge-celeste"}" style="position:absolute; top:0.7rem; left:0.7rem;">${esLocal ? "📹 Propio" : ex.grupo}</span>
-                    <span class="badge badge-ok" style="position:absolute; bottom:0.7rem; right:0.7rem;">${ex.seriesSugeridas} × ${ex.repsSugeridas}</span>
-                </div>
-                <div class="video-card-body">
-                    <div style="display:flex; align-items:center; gap:0.7rem;">
-                        ${renderMiniHombrecitoSVG(ex.nombre, ex.grupo)}
-                        <div style="min-width:0; flex:1;">
-                            <h4 style="font-size:0.98rem; font-weight:800; margin:0;">${ex.nombre}</h4>
-                            <small style="color:var(--ink-500); font-weight:700;">🏋️ ${ex.equipo}</small>
-                        </div>
-                    </div>
-                    <div class="video-cues-box"><b>💡 Clave:</b> ${ex.clavesTecnicas}</div>
-                    <div style="display:flex; gap:0.35rem; margin-top:auto; flex-wrap:wrap;">
-                        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="abrirModalReproductorEjercicio(${ex.id})">▶ Ver</button>
-                        <button type="button" class="btn btn-secondary btn-sm col-admin-control" onclick="insertarEjercicioDeVideotecaEnRutina(${ex.id})">➕ Rutina</button>
-                        <button type="button" class="btn btn-ghost btn-sm col-admin-control" onclick="abrirModalVideotecaProCDM(${ex.id})">✏️</button>
-                        <button type="button" class="btn btn-danger btn-sm col-admin-control" onclick="eliminarEjercicioVideotecaCDM(${ex.id})">🗑️</button>
-                    </div>
-                </div>
-            </div>
-        `;
-    }).join("");
-}
-
-function insertarEjercicioDeVideotecaEnRutina(idEx) {
-    const ex = baseVideoteca.find(x => Number(x.id) === Number(idEx));
-    if (!ex) return;
-    agregarFilaRutinaAdminGym({ nombre: ex.nombre, series: ex.seriesSugeridas || 4, reps: ex.repsSugeridas || "8-10", peso: ex.equipo, pausa: ex.pausaSugerida || "90s", forma: ex.clavesTecnicas });
-    const btnTab = Array.from(document.querySelectorAll(".module-tabs .mod-tab")).find(b => b.innerText.toLowerCase().includes("rutina"));
-    if (btnTab) cambiarTabGym("rutinas", btnTab);
-    mostrarToast(`➕ "${ex.nombre}" sumado al constructor de rutinas.`);
-}
-
-function enviarVideoEjercicioPorWhatsApp(idEx) {
-    const ex = baseVideoteca.find(x => Number(x.id) === Number(idEx));
-    if (!ex) return;
-    const msg = `🏋️ *GUÍA TÉCNICA — ${ex.nombre.toUpperCase()}*\n📊 ${ex.seriesSugeridas} × ${ex.repsSugeridas}\n✅ ${ex.clavesTecnicas}\n🎥 ${ex.videoUrl}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
-}
-
 // =========================================================================
 // 3. MOTOR BIOMECÁNICO 60 FPS (HOMBRECITO CONECTADO A LA BASE MAESTRA)
 // =========================================================================
@@ -1103,8 +1056,9 @@ function renderizarMuroRecordsYRetencionGym() {
         : `<div class="empty-box"><strong style="color:var(--ok);">✓ Sin alertas activas.</strong></div>`;
 }
 
+// =========================================================================
 // 5. SISTEMA VISUAL DE RUTINAS EN 3 CAPAS (CATEGORÍAS CON FOTOS -> RUTINAS -> DETALLE)
-//    + MODAL UNIFICADO DE CREAR / EDITAR / ASIGNAR (SIN DUPLICADOS NI MEZCLAS)
+//    + MODAL UNIFICADO DE CREAR / EDITAR / ASIGNAR + VIDEOTECA GYM / CROSSFIT
 // =========================================================================
 
 (function inyectarCSSRutinas3CapasCDM() {
@@ -1376,7 +1330,7 @@ function renderizarMuroRecordsYRetencionGym() {
             gap: 0.55rem;
         }
 
-/* Acomodo exclusivo para PC: 3 columnas x 2 filas apaisadas (sin tarjeta suelta) */
+        /* Acomodo exclusivo para PC: 3 columnas apaisadas */
         @media (min-width: 960px) {
             .rvis-bar:has(.rvis-filters) {
                 background: var(--surface-subtle, #f8fafc);
@@ -1464,6 +1418,30 @@ const CATEGORIAS_VISUALES_BASE_CDM = [
     }
 ];
 
+const CATEGORIAS_CROSSFIT_BASE_CDM = [
+    {
+        id: "cf_wod",
+        nombre: "WOD / Metcon",
+        subtitulo: "AMRAP, EMOM, For Time y acondicionamiento del día",
+        badge: "BOX",
+        imagen: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?auto=format&fit=crop&w=700&q=80"
+    },
+    {
+        id: "cf_levantamiento",
+        nombre: "Levantamiento Olímpico",
+        subtitulo: "Snatch, Clean & Jerk, Front Squat y bloques con barra",
+        badge: "CROSSFIT",
+        imagen: "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=700&q=80"
+    },
+    {
+        id: "cf_gimnasticos",
+        nombre: "Gimnásticos",
+        subtitulo: "Pull-Ups, Muscle-Up, HSPU, Toes to Bar y progresiones",
+        badge: "SKILL",
+        imagen: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=700&q=80"
+    }
+];
+
 const PROGRAMAS_GYM_MODAL_CDM = [
     { value: "General", label: "General (Todos los socios del Gym)" },
     { value: "Hipertrofia", label: "Hipertrofia / Musculación" },
@@ -1472,6 +1450,15 @@ const PROGRAMAS_GYM_MODAL_CDM = [
     { value: "Aeróbico", label: "Aeróbico / Cardio HIIT" },
     { value: "Funcional & Core", label: "Funcional & Core" },
     { value: "Rehabilitación", label: "Rehabilitación / Salud" }
+];
+
+const PROGRAMAS_CROSSFIT_MODAL_CDM = [
+    { value: "General", label: "General (Todos los atletas del Box)" },
+    { value: "WOD / Metcon", label: "🔥 WOD / Metcon Diario" },
+    { value: "Levantamiento Olímpico", label: "🏋️ Levantamiento Olímpico" },
+    { value: "Gimnásticos", label: "🤸 Gimnásticos / Skill" },
+    { value: "Rx / Competencia", label: "🏆 Rx / Competencia" },
+    { value: "Scaled / Iniciantes", label: "🟢 Scaled / Iniciantes" }
 ];
 
 const CATEGORIAS_DEPORTE_MODAL_CDM = [
@@ -1486,6 +1473,12 @@ const ENFOQUES_RUTINA_MODAL_CDM = [
     { value: "Funcional y Core", label: "🟢 Funcional y Core", catId: "funcional" },
     { value: "Rehabilitación / Lesión", label: "🏥 Rehabilitación / Readaptación", catId: "rehabilitacion" },
     { value: "Movilidad y Recuperación", label: "🟡 Movilidad y Recuperación", catId: "rehabilitacion" }
+];
+
+const ENFOQUES_CROSSFIT_MODAL_CDM = [
+    { value: "CrossFit — WOD / Metcon", label: "🔥 CrossFit — WOD / Metcon", catId: "cf_wod" },
+    { value: "CrossFit — Levantamiento Olímpico", label: "🏋️ CrossFit — Levantamiento Olímpico", catId: "cf_levantamiento" },
+    { value: "CrossFit — Gimnásticos", label: "🤸 CrossFit — Gimnásticos", catId: "cf_gimnasticos" }
 ];
 
 const PLANTILLAS_RUTINA_MODAL_CDM = {
@@ -1584,6 +1577,22 @@ const estadoVistaRutinasCDM = {
     origen: "TODOS" // 'TODOS' | 'BIBLIOTECA' | 'ASIGNADAS'
 };
 
+function obtenerEstadoModulosGymCFRutinasCDM() {
+    const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : {};
+    const mod = lic?.modulos || {};
+    const tieneCrossfit = Boolean(mod.crossfit);
+    const tieneGymTrad = mod.gymTradicional !== undefined
+        ? Boolean(mod.gymTradicional)
+        : Boolean(mod.gym && !mod.crossfit);
+    return {
+        tieneCrossfit,
+        tieneGymTrad,
+        soloCrossfit: tieneCrossfit && !tieneGymTrad,
+        ambos: tieneCrossfit && tieneGymTrad,
+        usaGymMotor: Boolean(mod.gym || tieneGymTrad || tieneCrossfit)
+    };
+}
+
 function escHtmlRutinaCDM(str) {
     return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -1607,9 +1616,15 @@ function normalizarClaveDeporteRutinaCDM(raw) {
 function obtenerDeportesDisponiblesRutinasCDM() {
     const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : {};
     const mod = lic?.modulos || { gym: true, futbol: true, hockey: true };
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const mapa = new Map();
 
-    if (mod.gym !== false) mapa.set("gimnasio", { value: "Gimnasio", label: "🏋️ Gimnasio" });
+    if (est.usaGymMotor) {
+        const lblGym = est.soloCrossfit
+            ? "🔥 CrossFit / Box"
+            : (est.ambos ? "🏋️🔥 Gimnasio & CrossFit" : "🏋️ Gimnasio");
+        mapa.set("gimnasio", { value: "Gimnasio", label: lblGym });
+    }
     if (mod.futbol !== false) mapa.set("futbol", { value: "Futbol", label: "⚽ Fútbol" });
     if (mod.hockey !== false) mapa.set("hockey", { value: "Hockey", label: "🏑 Hockey" });
 
@@ -1629,6 +1644,25 @@ function obtenerDeportesDisponiblesRutinasCDM() {
     return Array.from(mapa.values());
 }
 
+function obtenerProgramasEntrenamientoModalCDM() {
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
+    if (est.soloCrossfit) return PROGRAMAS_CROSSFIT_MODAL_CDM;
+    if (est.ambos) {
+        return [
+            ...PROGRAMAS_GYM_MODAL_CDM,
+            ...PROGRAMAS_CROSSFIT_MODAL_CDM.filter(p => p.value !== "General")
+        ];
+    }
+    return PROGRAMAS_GYM_MODAL_CDM;
+}
+
+function obtenerEnfoquesRutinaModalCDM() {
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
+    if (est.soloCrossfit) return ENFOQUES_CROSSFIT_MODAL_CDM;
+    if (est.ambos) return [...ENFOQUES_RUTINA_MODAL_CDM, ...ENFOQUES_CROSSFIT_MODAL_CDM];
+    return ENFOQUES_RUTINA_MODAL_CDM;
+}
+
 function actualizarCategoriasModalRutinaCDM(idSelDep = "modalRutinaDeporteSelect", idSelCat = "modalRutinaCategoriaSelect", valorPreferido = "") {
     const selDep = document.getElementById(idSelDep);
     const selCat = document.getElementById(idSelCat);
@@ -1638,21 +1672,25 @@ function actualizarCategoriasModalRutinaCDM(idSelDep = "modalRutinaDeporteSelect
     const previo = valorPreferido || selCat.value;
 
     if (claveDep === "gimnasio") {
-        selCat.innerHTML = PROGRAMAS_GYM_MODAL_CDM
+        const progs = obtenerProgramasEntrenamientoModalCDM();
+        selCat.innerHTML = progs
             .map(p => `<option value="${escHtmlRutinaCDM(p.value)}">${escHtmlRutinaCDM(p.label)}</option>`)
             .join("");
-        const ok = PROGRAMAS_GYM_MODAL_CDM.some(p => p.value === previo);
+        const ok = progs.some(p => p.value === previo);
         selCat.value = ok ? previo : "General";
         return;
     }
 
-    const programasGymLower = new Set(PROGRAMAS_GYM_MODAL_CDM.map(p => p.value.toLowerCase()));
+    const programasLower = new Set([
+        ...PROGRAMAS_GYM_MODAL_CDM,
+        ...PROGRAMAS_CROSSFIT_MODAL_CDM
+    ].map(p => p.value.toLowerCase()));
     const cats = [...CATEGORIAS_DEPORTE_MODAL_CDM];
     (basePersonas || []).forEach(p => {
         if (!p?.categoria) return;
         if (normalizarClaveDeporteRutinaCDM(p.deporte) !== claveDep) return;
         const c = String(p.categoria).trim();
-        if (c && !programasGymLower.has(c.toLowerCase()) && !cats.includes(c)) cats.push(c);
+        if (c && !programasLower.has(c.toLowerCase()) && !cats.includes(c)) cats.push(c);
     });
 
     selCat.innerHTML = cats
@@ -1666,17 +1704,49 @@ function actualizarCategoriasModalRutinaCDM(idSelDep = "modalRutinaDeporteSelect
 }
 
 function obtenerCategoriasVisualesRutinasCDM() {
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
+    const idsCF = new Set(CATEGORIAS_CROSSFIT_BASE_CDM.map(c => c.id));
+    const idsGymBase = new Set(CATEGORIAS_VISUALES_BASE_CDM.map(c => c.id));
+
+    let guardadas = null;
     try {
         if (typeof obtenerLicenciaConfigCDM === "function") {
             const lic = obtenerLicenciaConfigCDM();
             if (Array.isArray(lic?.categoriasRutinasVisuales) && lic.categoriasRutinasVisuales.length > 0) {
-                return lic.categoriasRutinasVisuales;
+                guardadas = lic.categoriasRutinasVisuales.map(c => ({ ...c }));
             }
         }
-        const local = JSON.parse(localStorage.getItem(STORAGE_CATS_VISUALES_CDM) || "null");
-        if (Array.isArray(local) && local.length > 0) return local;
+        if (!guardadas) {
+            const local = JSON.parse(localStorage.getItem(STORAGE_CATS_VISUALES_CDM) || "null");
+            if (Array.isArray(local) && local.length > 0) {
+                guardadas = local.map(c => ({ ...c }));
+            }
+        }
     } catch {}
-    return CATEGORIAS_VISUALES_BASE_CDM.map(c => ({ ...c }));
+
+    // Modo Solo CrossFit: 3 carpetas limpias de CrossFit + cualquier carpeta propia creada por el coach
+    if (est.soloCrossfit) {
+        const baseCF = CATEGORIAS_CROSSFIT_BASE_CDM.map(cf => {
+            const editada = (guardadas || []).find(g => g?.id === cf.id);
+            return editada ? { ...cf, ...editada } : { ...cf };
+        });
+        const personalizadas = (guardadas || []).filter(g => g && !idsCF.has(g.id) && !idsGymBase.has(g.id));
+        return [...baseCF, ...personalizadas];
+    }
+
+    const baseGym = guardadas ? [...guardadas] : CATEGORIAS_VISUALES_BASE_CDM.map(c => ({ ...c }));
+
+    // Modo Solo Gimnasio: nunca mostrar carpetas de CrossFit
+    if (!est.tieneCrossfit) {
+        const sinCF = baseGym.filter(c => c && !idsCF.has(c.id));
+        return sinCF.length ? sinCF : CATEGORIAS_VISUALES_BASE_CDM.map(c => ({ ...c }));
+    }
+
+    // Modo Gym + CrossFit: combina ambos sin duplicar
+    const faltantesCF = CATEGORIAS_CROSSFIT_BASE_CDM
+        .filter(cf => !baseGym.some(c => c?.id === cf.id))
+        .map(cf => ({ ...cf }));
+    return [...baseGym, ...faltantesCF];
 }
 
 function guardarCategoriasVisualesRutinasCDM(lista) {
@@ -1692,6 +1762,10 @@ function inferirCategoriaVisualRutinaCDM(r, cats) {
     if (r?.categoriaVisualId && cats.some(c => c.id === r.categoriaVisualId)) return r.categoriaVisualId;
     const txt = `${r?.objetivo || ""} ${r?.nombre || ""}`
         .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    if (/gimnast|pull[\s-]?up|muscle|hspu|toes to bar|pistol|rope|double under/.test(txt) && cats.some(c => c.id === "cf_gimnasticos")) return "cf_gimnasticos";
+    if (/levantamiento olimp|snatch|clean|jerk|thruster|overhead squat/.test(txt) && cats.some(c => c.id === "cf_levantamiento")) return "cf_levantamiento";
+    if (/wod|metcon|amrap|emom|for time|crossfit/.test(txt) && cats.some(c => c.id === "cf_wod")) return "cf_wod";
     if (/rehab|lesi|kine|readapt|movilidad|prevent/.test(txt) && cats.some(c => c.id === "rehabilitacion")) return "rehabilitacion";
     if (/levant|olimp|potenc|explosiv|cargada|arranque|pliometr/.test(txt) && cats.some(c => c.id === "levantamiento")) return "levantamiento";
     if (/aerob|cardio|hiit|resisten|metabol|perder|correr/.test(txt) && cats.some(c => c.id === "aerobico")) return "aerobico";
@@ -1702,9 +1776,13 @@ function inferirCategoriaVisualRutinaCDM(r, cats) {
 }
 
 function obtenerEtiquetaDestinoRutinaCDM(r) {
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     if (r.esPlantillaBiblioteca) return "📚 Biblioteca";
     if (r.etiquetaDestino) return r.etiquetaDestino;
-    if (r.esGrupal) return `👥 ${r.deporteDestino || "Grupo"} • ${r.categoriaDestino || "General"}`;
+    if (r.esGrupal) {
+        const depLbl = (r.deporteDestino === "Gimnasio" && est.soloCrossfit) ? "Box" : (r.deporteDestino || "Grupo");
+        return `👥 ${depLbl} • ${r.categoriaDestino || "General"}`;
+    }
     if (r.personaId) {
         const p = (basePersonas || []).find(x => Number(x.id) === Number(r.personaId));
         if (p) return `👤 ${p.nombre} ${p.apellido}`;
@@ -1713,6 +1791,7 @@ function obtenerEtiquetaDestinoRutinaCDM(r) {
 }
 
 function obtenerRutinasDelContextoVisualCDM() {
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const fId = document.getElementById("filtroPersonaRutinasAdmin")?.value || "TODAS";
     const depActual = (typeof deportePagina !== "undefined" && deportePagina) ? deportePagina : "";
     const claveDepActual = normalizarClaveDeporteRutinaCDM(depActual);
@@ -1720,7 +1799,20 @@ function obtenerRutinasDelContextoVisualCDM() {
 
     let lista = [...(baseRutinas || [])].filter(Boolean);
 
-    // Mostrar siempre las plantillas de Biblioteca + las rutinas asignadas de esta área/categoría
+    // En Solo CrossFit, ocultar las plantillas viejas de Biblioteca de musculación/gym
+    if (est.soloCrossfit) {
+        const idsGymBase = new Set(["hipertrofia", "fuerza", "rehabilitacion", "aerobico", "levantamiento", "funcional"]);
+        const titulosGymBase = new Set(
+            Object.values(PLANTILLAS_RUTINA_MODAL_CDM).map(t => String(t.titulo || "").trim().toLowerCase())
+        );
+        lista = lista.filter(r => {
+            if (!r.esPlantillaBiblioteca) return true;
+            if (idsGymBase.has(r.categoriaVisualId)) return false;
+            if (titulosGymBase.has(String(r.nombre || "").trim().toLowerCase())) return false;
+            return true;
+        });
+    }
+
     if (claveDepActual && claveDepActual !== "gimnasio") {
         lista = lista.filter(r => {
             if (r.esPlantillaBiblioteca) return true;
@@ -1832,12 +1924,12 @@ window.abrirModalCategoriaVisualCDM = function (catIdEditar = null) {
             </div>
             <form onsubmit="guardarCategoriaVisualCDM(event, '${escHtmlRutinaCDM(catIdEditar || "")}')">
                 <div class="grid-2" style="margin-bottom:0.75rem;">
-                    <div class="field"><label>Nombre *</label><input type="text" id="visCatNombre" required placeholder="Ej: Hipertrofia / Boxeo" value="${escHtmlRutinaCDM(c?.nombre || "")}"></div>
+                    <div class="field"><label>Nombre *</label><input type="text" id="visCatNombre" required placeholder="Ej: WODs / Hipertrofia" value="${escHtmlRutinaCDM(c?.nombre || "")}"></div>
                     <div class="field"><label>Etiqueta (Badge)</label><input type="text" id="visCatBadge" maxlength="10" placeholder="PRO" value="${escHtmlRutinaCDM(c?.badge || "PRO")}"></div>
                 </div>
                 <div class="field" style="margin-bottom:0.75rem;">
                     <label>Descripción corta</label>
-                    <input type="text" id="visCatSub" placeholder="Ej: Planes de masa muscular de 3 a 5 días" value="${escHtmlRutinaCDM(c?.subtitulo || "")}">
+                    <input type="text" id="visCatSub" placeholder="Ej: Clases y bloques de la semana" value="${escHtmlRutinaCDM(c?.subtitulo || "")}">
                 </div>
                 <div class="field" style="margin-bottom:0.9rem;">
                     <label>Foto de Portada (URL o subir desde PC/Celular) *</label>
@@ -1984,6 +2076,7 @@ window.confirmarAsignarRutinaVisualCDM = function (e, idOrigen) {
     const origen = (baseRutinas || []).find(x => Number(x.id) === Number(idOrigen));
     if (!origen) return;
 
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const cats = obtenerCategoriasVisualesRutinasCDM();
     const catVisualId = inferirCategoriaVisualRutinaCDM(origen, cats);
     const tipo = document.getElementById("asigTipoDestCDM")?.value || "persona";
@@ -2012,6 +2105,9 @@ window.confirmarAsignarRutinaVisualCDM = function (e, idOrigen) {
     } else {
         const dep = document.getElementById("asigDeporteCDM")?.value || "Gimnasio";
         const cat = document.getElementById("asigCategoriaCDM")?.value || "General";
+        const etiquetaArea = dep === "Gimnasio"
+            ? (est.soloCrossfit ? `🔥 Box • ${cat}` : `🏋️ Gym • ${cat}`)
+            : `🏟️ ${dep} • ${cat}`;
         baseRutinas.unshift({
             ...JSON.parse(JSON.stringify(origen)),
             id: Date.now(),
@@ -2022,20 +2118,273 @@ window.confirmarAsignarRutinaVisualCDM = function (e, idOrigen) {
             personaId: null,
             deporteDestino: dep,
             categoriaDestino: cat,
-            etiquetaDestino: dep === "Gimnasio" ? `🏋️ Gym • ${cat}` : `🏟️ ${dep} • ${cat}`,
+            etiquetaDestino: etiquetaArea,
             fecha: new Date().toLocaleDateString("es-AR")
         });
         guardarDatosCDM();
         cerrarModalCrearRutinaCDM();
-        mostrarToast(`✅ "${origen.nombre}" asignada a ${dep} (${cat}).`);
+        mostrarToast(`✅ "${origen.nombre}" asignada a ${etiquetaArea}.`);
     }
 
     renderizarListaRutinasAdminGym();
 };
+// --- ESTILOS E IDENTIDAD FIGURATIVA + PIZARRA MODERNA PARA CROSSFIT ---
+(function inyectarCSSCrossFitFigurativoCDM() {
+    document.getElementById("cdmCssCrossFitFig")?.remove();
+    const st = document.createElement("style");
+    st.id = "cdmCssCrossFitFig";
+    st.textContent = `
+        .cf-modal-bar {
+            background: linear-gradient(135deg, rgba(234, 88, 12, 0.1), rgba(245, 158, 11, 0.08));
+            border: 1.5px solid rgba(234, 88, 12, 0.35);
+            border-radius: 14px;
+            padding: 0.75rem 0.9rem;
+            margin-bottom: 0.85rem;
+        }
+        .cf-modal-bar-title {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #c2410c;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        body[data-theme="dark"] .cf-modal-bar-title { color: #fb923c; }
 
-// --- MODAL CREAR Y EDITAR RUTINA (CON 7 PLANTILLAS + LISTAS LIMPIAS) ---
+        /* --- PIZARRA MODERNA DE CROSSFIT --- */
+        .cf-board {
+            background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+            border: 1.5px solid #334155;
+            border-radius: 22px;
+            padding: 1.4rem 1.5rem;
+            color: #f8fafc;
+            box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.55);
+        }
+        .cf-board-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1rem;
+            flex-wrap: wrap;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+            margin-bottom: 1.2rem;
+        }
+        .cf-board-title {
+            margin: 0.35rem 0 0 0;
+            font-size: 1.65rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+        }
+        .cf-board-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-top: 0.65rem;
+        }
+        .cf-chip-main {
+            background: #ea580c;
+            color: #ffffff;
+            font-size: 0.76rem;
+            font-weight: 800;
+            padding: 0.3rem 0.75rem;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .cf-chip-sub {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #e2e8f0;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.3rem 0.75rem;
+            border-radius: 999px;
+        }
+
+        .cf-board-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+            gap: 1rem;
+        }
+        .cf-board-col {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-top: 4px solid #ea580c;
+            border-radius: 16px;
+            padding: 1rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .cf-board-col.cf-col-calentamiento { border-top-color: #f59e0b; }
+        .cf-board-col.cf-col-fuerza { border-top-color: #38bdf8; }
+        .cf-board-col.cf-col-wod { border-top-color: #f97316; }
+        .cf-board-col.cf-col-cierre { border-top-color: #10b981; }
+
+        .cf-board-col-head {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .cf-board-letter {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background: rgba(249, 115, 22, 0.2);
+            color: #fb923c;
+            font-weight: 900;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .cf-col-calentamiento .cf-board-letter { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .cf-col-fuerza .cf-board-letter { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+        .cf-col-cierre .cf-board-letter { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+
+        .cf-board-col-head h4 {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+        .cf-board-col-head small {
+            display: block;
+            font-size: 0.72rem;
+            color: #94a3b8;
+        }
+
+        .cf-board-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.7rem;
+            padding: 0.65rem 0.75rem;
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 12px;
+        }
+        .cf-board-thumb {
+            width: 56px;
+            height: 44px;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .cf-board-item-name {
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.25;
+        }
+        .cf-board-item-dose {
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: #fdba74;
+            margin-top: 0.18rem;
+        }
+        .cf-board-item-note {
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            margin-top: 0.25rem;
+        }
+        .cf-alt-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            margin-top: 0.35rem;
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            border-radius: 8px;
+            padding: 0.18rem 0.52rem;
+            font-size: 0.73rem;
+            font-weight: 700;
+        }
+        .cf-board-notes {
+            margin-top: 1rem;
+            background: rgba(249, 115, 22, 0.12);
+            border-left: 4px solid #f97316;
+            border-radius: 10px;
+            padding: 0.7rem 0.95rem;
+            font-size: 0.84rem;
+            color: #fed7aa;
+        }
+
+        /* Modo TV Pantalla Completa */
+        .cf-tv-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: #020617;
+            padding: 1.5rem 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .cf-tv-overlay .cf-board {
+            flex: 1;
+            padding: 2rem;
+        }
+        .cf-tv-overlay .cf-board-title { font-size: 2.3rem; }
+        .cf-tv-overlay .cf-board-item-name { font-size: 1.25rem; }
+        .cf-tv-overlay .cf-board-item-dose { font-size: 1.05rem; }
+    `;
+    document.head.appendChild(st);
+})();
+
+const BLOQUES_SESION_CF_CDM = [
+    { id: "calentamiento", icono: "🟡", label: "Activación / Entrada en Calor", desc: "Movilidad y preparación articular" },
+    { id: "fuerza", icono: "🔵", label: "Fuerza y Técnica", desc: "Bloque de control, carga o destreza" },
+    { id: "wod", icono: "🔥", label: "Bloque Principal (WOD)", desc: "Circuito central de la sesión" },
+    { id: "cierre", icono: "🟢", label: "Cierre / Core y Movilidad", desc: "Zona media, accesorios o vuelta a la calma" }
+];
+
+const FORMATOS_SESION_CF_CDM = [
+    { value: "", label: "Estándar (Sin formato especial)" },
+    { value: "Por Tiempo (For Time)", label: "⏱️ Por Tiempo — Completar el circuito" },
+    { value: "Máximas Rondas (AMRAP)", label: "🔄 Máximas Rondas en el tiempo (AMRAP)" },
+    { value: "Cada Minuto (EMOM)", label: "⚡ Ritmo por Minuto (EMOM)" },
+    { value: "Bloque de Fuerza / Técnica", label: "🏋️ Fuerza / Técnica con barra o gimnásticos" },
+    { value: "Circuito por Estaciones", label: "🔥 Circuito por Estaciones / Parejas" }
+];
+
+const ESTIMULOS_SESION_CF_CDM = [
+    { value: "", label: "Libre / A criterio del coach" },
+    { value: "Ritmo sostenible", label: "🟢 Ritmo sostenible (aeróbico)" },
+    { value: "Alta intensidad", label: "🔥 Alta intensidad (explosivo)" },
+    { value: "Técnico y controlado", label: "🔵 Técnico y controlado" },
+    { value: "Progresivo en carga", label: "🏋️ Progresivo en carga" }
+];
+
+function esRutinaModoCrossFitCDM(r) {
+    if (!r) return false;
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
+    if (!est.tieneCrossfit) return false;
+    if (est.soloCrossfit) return true;
+    if (r.formatoCF || r.duracionCF || r.estimuloCF) return true;
+    if (String(r.categoriaVisualId || "").startsWith("cf_")) return true;
+    if (String(r.objetivo || "").toLowerCase().includes("crossfit")) return true;
+    return (r.ejercicios || []).some(e => Boolean(e?.bloqueCF));
+}
+
+function obtenerBloqueDefCF(idBloque) {
+    return BLOQUES_SESION_CF_CDM.find(b => b.id === idBloque) || BLOQUES_SESION_CF_CDM[2];
+}
+
+// --- MODAL CREAR Y EDITAR RUTINA ---
 
 function inyectarBotonNuevaRutinaEnSeccionesCDM() {
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     ["gym-sec-rutinas", "dep-sec-rutinas"].forEach(secId => {
         const sec = document.getElementById(secId);
         if (!sec) return;
@@ -2044,7 +2393,9 @@ function inyectarBotonNuevaRutinaEnSeccionesCDM() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn btn-primary btn-sm btn-auto-nueva-rutina-cdm";
-        btn.innerHTML = `<i class="ri-add-circle-line"></i> + Nueva Rutina`;
+        btn.innerHTML = est.soloCrossfit
+            ? `<i class="ri-add-circle-line"></i> + Nueva Sesión / WOD`
+            : `<i class="ri-add-circle-line"></i> + Nueva Rutina`;
         btn.onclick = () => abrirModalCrearRutinaCDM();
         head.appendChild(btn);
     });
@@ -2082,21 +2433,48 @@ function cambiarTipoDestinoRutinaModalCDM(tipo) {
 function agregarFilaRutinaModalCDM(datos = null) {
     const cont = document.getElementById("modalFilasRutinaCDM");
     if (!cont) return;
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const n = cont.querySelectorAll(".ex-builder-row").length + 1;
+
+    const catSel = document.getElementById("modalRutinaCatVisual")?.value || "";
+    const esCatCF = String(catSel).startsWith("cf_");
+    const bloqueDefecto = datos?.bloqueCF || (
+        (est.soloCrossfit || esCatCF)
+            ? (catSel === "cf_levantamiento" || catSel === "cf_gimnasticos" ? "fuerza" : "wod")
+            : ""
+    );
+
+    const selectorBloqueHTML = est.tieneCrossfit ? `
+        <div class="grid-2" style="margin-top:0.45rem;">
+            <div class="field">
+                <label>Fase / Bloque de la Sesión</label>
+                <select class="mr-bloque-cf">
+                    ${!est.soloCrossfit ? `<option value="" ${!bloqueDefecto ? "selected" : ""}>📋 Sin bloque (Lista clásica Gym)</option>` : ""}
+                    ${BLOQUES_SESION_CF_CDM.map(b => `<option value="${b.id}" ${bloqueDefecto === b.id ? "selected" : ""}>${b.icono} ${b.label}</option>`).join("")}
+                </select>
+            </div>
+            <div class="field">
+                <label>Alternativa para iniciantes (Opcional)</label>
+                <input type="text" class="mr-alternativa-cf" placeholder="Ej: Subidas caminando / Peso liviano" value="${escHtmlRutinaCDM(datos?.alternativa || "")}">
+            </div>
+        </div>
+    ` : "";
+
     const div = document.createElement("div");
     div.className = "ex-builder-row";
     div.innerHTML = `
         <div class="ex-builder-top">
             <span class="ex-builder-num">#${n}</span>
-            <div class="field" style="flex:1;"><input type="text" class="mr-nombre" list="listaEjerciciosGymAdmin" required placeholder="Nombre del ejercicio" value="${escHtmlRutinaCDM(datos?.nombre || "")}"></div>
+            <div class="field" style="flex:1;"><input type="text" class="mr-nombre" list="listaEjerciciosGymAdmin" required placeholder="${est.soloCrossfit ? "Ej: Power Clean, Wall Ball, Box Jump..." : "Nombre del ejercicio"}" value="${escHtmlRutinaCDM(datos?.nombre || "")}"></div>
             <button type="button" class="btn btn-danger btn-sm ex-builder-del" onclick="this.closest('.ex-builder-row').remove()">✕</button>
         </div>
         <div class="ex-builder-metrics-grid">
-            <div class="field"><label>Series</label><input type="number" class="mr-series" required min="1" value="${escHtmlRutinaCDM(datos?.series || 4)}"></div>
-            <div class="field"><label>Reps</label><input type="text" class="mr-reps" required value="${escHtmlRutinaCDM(datos?.reps || "8-10")}"></div>
-            <div class="field"><label>Carga</label><input type="text" class="mr-peso" value="${escHtmlRutinaCDM(datos?.peso || "")}" placeholder="Ej: 60kg"></div>
-            <div class="field"><label>Pausa</label><input type="text" class="mr-pausa" value="${escHtmlRutinaCDM(datos?.pausa || "90s")}"></div>
+            <div class="field"><label>${est.soloCrossfit ? "Rondas / Series" : "Series"}</label><input type="text" class="mr-series" required value="${escHtmlRutinaCDM(datos?.series || (est.soloCrossfit ? "3" : "4"))}"></div>
+            <div class="field"><label>${est.soloCrossfit ? "Reps / Tiempo" : "Reps"}</label><input type="text" class="mr-reps" required value="${escHtmlRutinaCDM(datos?.reps || (est.soloCrossfit ? "12" : "8-10"))}"></div>
+            <div class="field"><label>Carga</label><input type="text" class="mr-peso" value="${escHtmlRutinaCDM(datos?.peso || "")}" placeholder="${est.soloCrossfit ? "Ej: 40/30kg o Corporal" : "Ej: 60kg"}"></div>
+            <div class="field"><label>Pausa</label><input type="text" class="mr-pausa" value="${escHtmlRutinaCDM(datos?.pausa || (est.soloCrossfit ? "Libre" : "90s"))}"></div>
         </div>
+        ${selectorBloqueHTML}
         <div class="field" style="margin-top:0.4rem;"><input type="text" class="mr-forma" placeholder="💡 Indicación técnica..." value="${escHtmlRutinaCDM(datos?.forma || "")}"></div>
     `;
     cont.appendChild(div);
@@ -2124,8 +2502,10 @@ function cargarPlantillaModalRutinaCDM(tipo) {
 
 function abrirModalCrearRutinaCDM(ejercicioInicial = null, idEditar = null, catVisualPre = null) {
     asegurarVideotecaCargada();
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const modal = asegurarModalRutinaCDM();
     const catsVis = obtenerCategoriasVisualesRutinasCDM();
+    const enfoques = obtenerEnfoquesRutinaModalCDM();
     const deportes = obtenerDeportesDisponiblesRutinasCDM();
     const depActual = (typeof deportePagina !== "undefined" && deportePagina) ? deportePagina : "Gimnasio";
     const claveDepActual = normalizarClaveDeporteRutinaCDM(depActual);
@@ -2155,22 +2535,52 @@ function abrirModalCrearRutinaCDM(ejercicioInicial = null, idEditar = null, catV
         ? (deportes.find(d => normalizarClaveDeporteRutinaCDM(d.value) === normalizarClaveDeporteRutinaCDM(rEdit.deporteDestino))?.value || deportes[0]?.value || "Gimnasio")
         : (deportes.find(d => normalizarClaveDeporteRutinaCDM(d.value) === claveDepActual)?.value || deportes[0]?.value || "Gimnasio");
 
+    // En Solo CrossFit NO mostramos plantillas de musculación (control manual del coach)
+    const barraPlantillasHTML = est.soloCrossfit ? "" : `
+        <div style="display:flex; gap:0.35rem; flex-wrap:wrap; margin-bottom:0.85rem; align-items:center;">
+            <span style="font-size:0.72rem; font-weight:700; color:var(--ink-500);">Plantillas:</span>
+            ${Object.entries(PLANTILLAS_RUTINA_MODAL_CDM).map(([k, tpl]) => `
+                <button type="button" class="btn btn-ghost btn-sm" onclick="cargarPlantillaModalRutinaCDM('${k}')">${tpl.boton}</button>
+            `).join("")}
+        </div>
+    `;
+
+    // Barra figurativa exclusiva cuando CrossFit está activo
+    const barraCrossFitHTML = est.tieneCrossfit ? `
+        <div class="cf-modal-bar">
+            <div class="cf-modal-bar-title">🔥 Formato Figurativo de Sesión CrossFit ${est.soloCrossfit ? "" : "(Opcional — dejá vacío para rutina Gym clásica)"}</div>
+            <div class="grid-3">
+                <div class="field">
+                    <label>Dinámica de la Clase</label>
+                    <select id="modalRutinaFormatoCF">
+                        ${FORMATOS_SESION_CF_CDM.map(f => `<option value="${escHtmlRutinaCDM(f.value)}" ${(rEdit?.formatoCF || "") === f.value ? "selected" : ""}>${escHtmlRutinaCDM(f.label)}</option>`).join("")}
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Duración / Límite</label>
+                    <input type="text" id="modalRutinaDuracionCF" placeholder="Ej: 15 min / 4 rondas" value="${escHtmlRutinaCDM(rEdit?.duracionCF || "")}">
+                </div>
+                <div class="field">
+                    <label>Estímulo / Intensidad</label>
+                    <select id="modalRutinaEstimuloCF">
+                        ${ESTIMULOS_SESION_CF_CDM.map(es => `<option value="${escHtmlRutinaCDM(es.value)}" ${(rEdit?.estimuloCF || "") === es.value ? "selected" : ""}>${escHtmlRutinaCDM(es.label)}</option>`).join("")}
+                    </select>
+                </div>
+            </div>
+        </div>
+    ` : "";
+
     modal.innerHTML = `
-        <div class="modal-window" style="max-width:740px;">
+        <div class="modal-window" style="max-width:760px;">
             <div class="modal-top">
                 <div>
-                    <span class="badge badge-celeste">🏋️ ${rEdit ? "EDITAR RUTINA" : "NUEVA RUTINA"}</span>
-                    <h3 style="margin-top:4px;">${rEdit ? escHtmlRutinaCDM(rEdit.nombre) : "Diseñar y Asignar Rutina"}</h3>
+                    <span class="badge ${est.soloCrossfit ? "badge-warn" : "badge-celeste"}">${est.soloCrossfit ? "🔥" : "🏋️"} ${rEdit ? (est.soloCrossfit ? "EDITAR SESIÓN" : "EDITAR RUTINA") : (est.soloCrossfit ? "NUEVA SESIÓN / WOD" : "NUEVA RUTINA")}</span>
+                    <h3 style="margin-top:4px;">${rEdit ? escHtmlRutinaCDM(rEdit.nombre) : (est.soloCrossfit ? "Armar Sesión por Bloques" : "Diseñar y Asignar Rutina")}</h3>
                 </div>
                 <button type="button" class="btn btn-ghost btn-sm" onclick="cerrarModalCrearRutinaCDM()">✕</button>
             </div>
 
-            <div style="display:flex; gap:0.35rem; flex-wrap:wrap; margin-bottom:0.85rem; align-items:center;">
-                <span style="font-size:0.72rem; font-weight:700; color:var(--ink-500);">Plantillas:</span>
-                ${Object.entries(PLANTILLAS_RUTINA_MODAL_CDM).map(([k, tpl]) => `
-                    <button type="button" class="btn btn-ghost btn-sm" onclick="cargarPlantillaModalRutinaCDM('${k}')">${tpl.boton}</button>
-                `).join("")}
-            </div>
+            ${barraPlantillasHTML}
 
             <form id="formModalRutinaCDM" onsubmit="guardarRutinaDesdeModalCDM(event, ${rEdit ? rEdit.id : "null"})">
                 <input type="hidden" id="modalRutinaTipoDest" value="${tipoDestIni}">
@@ -2188,11 +2598,11 @@ function abrirModalCrearRutinaCDM(ejercicioInicial = null, idEditar = null, catV
                 </div>
 
                 <div id="bloqueDestPersonaModalCDM" class="field ${tipoDestIni === "persona" ? "" : "hidden"}" style="margin-bottom:0.75rem;">
-                    <label>Socio o Jugador Destinatario *</label>
+                    <label>${est.soloCrossfit ? "Atleta Destinatario *" : "Socio o Jugador Destinatario *"}</label>
                     <select id="modalRutinaPersonaSelect">
                         ${personasOrdenadas.length
                             ? personasOrdenadas.map(p => `<option value="${p.id}" ${Number(rEdit?.personaId) === Number(p.id) ? "selected" : ""}>👤 ${escHtmlRutinaCDM(p.apellido)}, ${escHtmlRutinaCDM(p.nombre)} — ${escHtmlRutinaCDM(p.deporte)}${p.categoria ? ` (${escHtmlRutinaCDM(p.categoria)})` : ""}</option>`).join("")
-                            : `<option value="">Sin socios/jugadores cargados</option>`}
+                            : `<option value="">Sin personas cargadas</option>`}
                     </select>
                 </div>
 
@@ -2219,23 +2629,23 @@ function abrirModalCrearRutinaCDM(ejercicioInicial = null, idEditar = null, catV
                     <div class="field">
                         <label>Enfoque del Programa *</label>
                         <select id="modalRutinaObjetivo">
-                            ${ENFOQUES_RUTINA_MODAL_CDM.map(en => `<option value="${escHtmlRutinaCDM(en.value)}" ${rEdit?.objetivo === en.value ? "selected" : ""}>${escHtmlRutinaCDM(en.label)}</option>`).join("")}
+                            ${enfoques.map(en => `<option value="${escHtmlRutinaCDM(en.value)}" ${rEdit?.objetivo === en.value ? "selected" : ""}>${escHtmlRutinaCDM(en.label)}</option>`).join("")}
                         </select>
                     </div>
                     <div class="field">
                         <label>Nivel</label>
                         <select id="modalRutinaNivel">
-                            <option value="Principiante" ${rEdit?.nivel === "Principiante" ? "selected" : ""}>Principiante</option>
+                            <option value="Principiante" ${rEdit?.nivel === "Principiante" ? "selected" : ""}>${est.soloCrossfit ? "Iniciante / Scaled" : "Principiante"}</option>
                             <option value="Intermedio" ${(!rEdit || rEdit.nivel === "Intermedio") ? "selected" : ""}>Intermedio</option>
-                            <option value="Avanzado" ${rEdit?.nivel === "Avanzado" ? "selected" : ""}>Avanzado</option>
+                            <option value="Avanzado" ${rEdit?.nivel === "Avanzado" ? "selected" : ""}>${est.soloCrossfit ? "Avanzado / Rx" : "Avanzado"}</option>
                         </select>
                     </div>
                 </div>
 
                 <div class="grid-2" style="margin-bottom:0.7rem;">
                     <div class="field">
-                        <label>Título de la Rutina *</label>
-                        <input type="text" id="modalRutinaNombre" required placeholder="Ej: Día 1 - Fuerza Tren Inferior" value="${escHtmlRutinaCDM(rEdit?.nombre || "")}">
+                        <label>Título *</label>
+                        <input type="text" id="modalRutinaNombre" required placeholder="${est.soloCrossfit ? "Ej: Sesión Martes — Potencia + Metabólico" : "Ej: Día 1 - Fuerza Tren Inferior"}" value="${escHtmlRutinaCDM(rEdit?.nombre || "")}">
                     </div>
                     <div class="field">
                         <label>Días Asignados</label>
@@ -2243,8 +2653,10 @@ function abrirModalCrearRutinaCDM(ejercicioInicial = null, idEditar = null, catV
                     </div>
                 </div>
 
+                ${barraCrossFitHTML}
+
                 <div class="field" style="margin-bottom:0.8rem;">
-                    <label>Foto propia de esta rutina (opcional — si queda vacío usa la foto de su categoría)</label>
+                    <label>Foto propia (opcional — si queda vacío usa la foto de su categoría)</label>
                     <div style="display:flex; gap:0.45rem;">
                         <input type="text" id="modalRutinaImagen" style="flex:1;" placeholder="URL o subí una imagen..." value="${escHtmlRutinaCDM(rEdit?.imagenPortada || "")}">
                         <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin:0;">
@@ -2262,12 +2674,12 @@ function abrirModalCrearRutinaCDM(ejercicioInicial = null, idEditar = null, catV
 
                 <div class="field" style="margin-bottom:0.95rem;">
                     <label>Indicaciones del Entrenador</label>
-                    <input type="text" id="modalRutinaNotas" placeholder="Opcional: calentamiento, tempo, RPE..." value="${escHtmlRutinaCDM(rEdit?.notas || "")}">
+                    <input type="text" id="modalRutinaNotas" placeholder="${est.soloCrossfit ? "Ej: Priorizar técnica en barra; mantener ritmo constante..." : "Opcional: calentamiento, tempo, RPE..."}" value="${escHtmlRutinaCDM(rEdit?.notas || "")}">
                 </div>
 
                 <div style="display:flex; justify-content:flex-end; gap:0.5rem;">
                     <button type="button" class="btn btn-ghost" onclick="cerrarModalCrearRutinaCDM()">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">💾 ${rEdit ? "Guardar Cambios" : "Guardar Rutina"}</button>
+                    <button type="submit" class="btn btn-primary">💾 ${rEdit ? "Guardar Cambios" : (est.soloCrossfit ? "Guardar Sesión" : "Guardar Rutina")}</button>
                 </div>
             </form>
         </div>
@@ -2285,6 +2697,7 @@ function abrirModalCrearRutinaCDM(ejercicioInicial = null, idEditar = null, catV
 
 function guardarRutinaDesdeModalCDM(e, idEditar = null) {
     e.preventDefault();
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const tipoDest = document.getElementById("modalRutinaTipoDest")?.value || "biblioteca";
     const filas = document.querySelectorAll("#modalFilasRutinaCDM .ex-builder-row");
     if (!filas.length) { mostrarToast("⚠️ Agregá al menos un ejercicio."); return; }
@@ -2296,18 +2709,20 @@ function guardarRutinaDesdeModalCDM(e, idEditar = null) {
         }
         return {
             nombre: nom,
-            series: f.querySelector(".mr-series").value,
+            series: f.querySelector(".mr-series").value.trim(),
             reps: f.querySelector(".mr-reps").value.trim(),
             peso: f.querySelector(".mr-peso").value.trim() || "A ajustar",
-            pausa: f.querySelector(".mr-pausa").value.trim() || "90s",
-            forma: f.querySelector(".mr-forma").value.trim()
+            pausa: f.querySelector(".mr-pausa").value.trim() || (est.soloCrossfit ? "Libre" : "90s"),
+            forma: f.querySelector(".mr-forma").value.trim(),
+            bloqueCF: f.querySelector(".mr-bloque-cf")?.value || "",
+            alternativa: (f.querySelector(".mr-alternativa-cf")?.value || "").trim()
         };
     }).filter(ex => ex.nombre);
 
     if (!ejercicios.length) { mostrarToast("⚠️ Completá el nombre del ejercicio."); return; }
 
     const depOrigen = (typeof deportePagina !== "undefined" && deportePagina) ? deportePagina : "Gimnasio";
-    const catVisualId = document.getElementById("modalRutinaCatVisual")?.value || "hipertrofia";
+    const catVisualId = document.getElementById("modalRutinaCatVisual")?.value || (est.soloCrossfit ? "cf_wod" : "hipertrofia");
 
     const registro = {
         id: idEditar ? Number(idEditar) : Date.now(),
@@ -2317,6 +2732,9 @@ function guardarRutinaDesdeModalCDM(e, idEditar = null) {
         objetivo: document.getElementById("modalRutinaObjetivo").value,
         nivel: document.getElementById("modalRutinaNivel")?.value || "Intermedio",
         dias: document.getElementById("modalRutinaDias").value.trim() || "Semanal",
+        formatoCF: document.getElementById("modalRutinaFormatoCF")?.value || "",
+        duracionCF: (document.getElementById("modalRutinaDuracionCF")?.value || "").trim(),
+        estimuloCF: document.getElementById("modalRutinaEstimuloCF")?.value || "",
         imagenPortada: (document.getElementById("modalRutinaImagen")?.value || "").trim(),
         notas: document.getElementById("modalRutinaNotas").value.trim(),
         origenModulo: depOrigen,
@@ -2335,13 +2753,16 @@ function guardarRutinaDesdeModalCDM(e, idEditar = null) {
     } else if (tipoDest === "categoria") {
         const dep = document.getElementById("modalRutinaDeporteSelect")?.value || depOrigen;
         const cat = document.getElementById("modalRutinaCategoriaSelect")?.value || "General";
+        const etiquetaArea = dep === "Gimnasio"
+            ? (est.soloCrossfit ? `🔥 Box • ${cat}` : `🏋️ Gym • ${cat}`)
+            : `🏟️ ${dep} • ${cat}`;
         Object.assign(registro, {
             esPlantillaBiblioteca: false,
             esGrupal: true,
             deporteDestino: dep,
             categoriaDestino: cat,
             personaId: null,
-            etiquetaDestino: dep === "Gimnasio" ? `🏋️ Gym • ${cat}` : `🏟️ ${dep} • ${cat}`
+            etiquetaDestino: etiquetaArea
         });
     } else {
         const pId = parseInt(document.getElementById("modalRutinaPersonaSelect")?.value, 10);
@@ -2370,26 +2791,32 @@ function guardarRutinaDesdeModalCDM(e, idEditar = null) {
     estadoVistaRutinasCDM.catId = catVisualId;
     estadoVistaRutinasCDM.rutinaId = registro.id;
     estadoVistaRutinasCDM.capa = "detalle";
-    mostrarToast(idEditar ? "✓ Rutina actualizada." : "✓ Rutina guardada.");
+    mostrarToast(idEditar ? "✓ Guardado." : "✓ Creado correctamente.");
     if (typeof refrescarVistasActivasCDM === "function") refrescarVistasActivasCDM();
     renderizarListaRutinasAdminGym();
 }
 
-insertarEjercicioDeVideotecaEnRutina = function (idEx) {
+function insertarEjercicioDeVideotecaEnRutina(idEx) {
     const ex = (baseVideoteca || []).find(x => Number(x.id) === Number(idEx));
     if (!ex) return;
+    const grpLower = String(ex.grupo || "").toLowerCase();
+    const bloqueAuto = grpLower.includes("levantamiento") || grpLower.includes("gimn")
+        ? "fuerza"
+        : (grpLower.includes("metcon") || grpLower.includes("wod") ? "wod" : "");
     abrirModalCrearRutinaCDM({
         nombre: ex.nombre,
-        series: ex.seriesSugeridas || 4,
-        reps: ex.repsSugeridas || "8-10",
+        series: ex.seriesSugeridas || (bloqueAuto ? "3" : "4"),
+        reps: ex.repsSugeridas || (bloqueAuto ? "12" : "8-10"),
         peso: ex.equipo,
-        pausa: ex.pausaSugerida || "90s",
-        forma: ex.clavesTecnicas
+        pausa: ex.pausaSugerida || (bloqueAuto ? "Libre" : "90s"),
+        forma: ex.clavesTecnicas,
+        bloqueCF: bloqueAuto
     });
-};
+}
 
 function poblarSelectsAdminRutinasGym() {
     inyectarBotonNuevaRutinaEnSeccionesCDM();
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const selC = document.getElementById("adminRutinaPersonaSelect");
     const selF = document.getElementById("filtroPersonaRutinasAdmin");
     if (!selF) return;
@@ -2405,12 +2832,15 @@ function poblarSelectsAdminRutinasGym() {
         selF.innerHTML = `<option value="TODAS">Todas las rutinas</option><option value="SOLO_GRUPALES">🏟️ Solo Categorías / Biblioteca</option>` + jug.map(p => `<option value="${p.id}">👤 ${p.apellido}, ${p.nombre}</option>`).join("");
     } else {
         const soc = basePersonas.filter(p => p.deporte === "Gimnasio" && p.activo);
+        const progs = obtenerProgramasEntrenamientoModalCDM();
+        const prefArea = est.soloCrossfit ? "🔥 Box" : "🏋️ Gym";
+        const lblPers = est.soloCrossfit ? "👤 Atletas" : "👤 Socios Gym";
         if (selC) {
             const prevC = selC.value;
-            selC.innerHTML = `<optgroup label="🏋️ Programas Gym">${PROGRAMAS_GYM_MODAL_CDM.map(c => `<option value="CAT|Gimnasio|${c.value}">🏋️ Gym • ${c.value}</option>`).join("")}</optgroup><optgroup label="👤 Socios Gym">${soc.map(p => `<option value="${p.id}">👤 ${p.apellido}, ${p.nombre}</option>`).join("")}</optgroup>`;
+            selC.innerHTML = `<optgroup label="${prefArea} Programas">${progs.map(c => `<option value="CAT|Gimnasio|${c.value}">${prefArea} • ${c.value}</option>`).join("")}</optgroup><optgroup label="${lblPers}">${soc.map(p => `<option value="${p.id}">👤 ${p.apellido}, ${p.nombre}</option>`).join("")}</optgroup>`;
             if (prevC) selC.value = prevC;
         }
-        selF.innerHTML = `<option value="TODAS">Todas las rutinas</option><option value="SOLO_GRUPALES">🏋️ Solo Programas / Biblioteca</option>` + soc.map(p => `<option value="${p.id}">👤 ${p.apellido}, ${p.nombre}</option>`).join("");
+        selF.innerHTML = `<option value="TODAS">${est.soloCrossfit ? "Todas las sesiones" : "Todas las rutinas"}</option><option value="SOLO_GRUPALES">${prefArea} • Solo Programas / Biblioteca</option>` + soc.map(p => `<option value="${p.id}">👤 ${p.apellido}, ${p.nombre}</option>`).join("");
     }
     if (prevF) selF.value = prevF;
 }
@@ -2428,7 +2858,7 @@ function agregarFilaRutinaAdminGym(datos = null) {
             <button type="button" class="btn btn-danger btn-sm ex-builder-del" onclick="this.closest('.ex-builder-row').remove()">✕</button>
         </div>
         <div class="ex-builder-metrics-grid">
-            <div class="field"><label>Series</label><input type="number" class="ag-series" required min="1" value="${datos?.series || 4}"></div>
+            <div class="field"><label>Series</label><input type="text" class="ag-series" required value="${datos?.series || 4}"></div>
             <div class="field"><label>Reps</label><input type="text" class="ag-reps" required value="${escHtmlRutinaCDM(datos?.reps || "8-10")}"></div>
             <div class="field"><label>Carga</label><input type="text" class="ag-peso" value="${escHtmlRutinaCDM(datos?.peso || "")}"></div>
             <div class="field"><label>Pausa</label><input type="text" class="ag-pausa" value="${escHtmlRutinaCDM(datos?.pausa || "90s")}"></div>
@@ -2441,39 +2871,90 @@ function agregarFilaRutinaAdminGym(datos = null) {
 function cargarPlantillaAdminGym(tipo) { cargarPlantillaModalRutinaCDM(tipo); }
 function guardarRutinaDesdeAdminGym(e) { e.preventDefault(); abrirModalCrearRutinaCDM(); }
 
-// Mantener compatibilidad con jugador-ficha.js
+// Helper visual para tarjeta individual de ejercicio (miniatura real del video o número limpio)
+function renderTarjetaEjercicioDetalleCDM(ex, idx, esCF = false) {
+    const vid = buscarVideoDeEjercicioPorNombreCDM(ex.nombre);
+    const miniaturaHTML = vid?.imagenPreview
+        ? `<img src="${escHtmlRutinaCDM(vid.imagenPreview)}" alt="${escHtmlRutinaCDM(ex.nombre)}" onclick="abrirModalReproductorEjercicio(${vid.id})" style="width:72px; height:54px; object-fit:cover; border-radius:10px; cursor:pointer; flex-shrink:0; border:1px solid var(--line-strong);">`
+        : `<div style="width:36px; height:36px; border-radius:10px; background:${esCF ? "rgba(234,88,12,0.12)" : "var(--cdm-50)"}; color:${esCF ? "#ea580c" : "var(--cdm-700)"}; font-weight:800; font-size:0.9rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${idx + 1}</div>`;
+
+    const serieTxt = esCF
+        ? `${escHtmlRutinaCDM(ex.series)}${/^\d+$/.test(String(ex.series || "").trim()) ? " rondas" : ""} • ${escHtmlRutinaCDM(ex.reps)}`
+        : `${escHtmlRutinaCDM(ex.series)} × ${escHtmlRutinaCDM(ex.reps)}`;
+
+    return `
+        <div class="rvis-ex-card">
+            ${miniaturaHTML}
+            <div style="flex:1; min-width:0;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+                    <strong style="font-size:0.95rem; color:var(--ink-900);">${idx + 1}. ${escHtmlRutinaCDM(ex.nombre)}</strong>
+                    ${vid ? `<button type="button" class="routine-video-mini-btn" onclick="abrirModalReproductorEjercicio(${vid.id})">▶ Video</button>` : ""}
+                </div>
+                <div class="routine-pro-ex-pills" style="margin-top:0.35rem;">
+                    <span class="r-pill r-pill-series">${serieTxt}</span>
+                    ${ex.peso && ex.peso !== "A ajustar" ? `<span class="r-pill r-pill-carga">${escHtmlRutinaCDM(ex.peso)}</span>` : ""}
+                    ${ex.pausa && (!esCF || ex.pausa !== "Libre") ? `<span class="r-pill r-pill-pausa">${escHtmlRutinaCDM(ex.pausa)}</span>` : ""}
+                </div>
+                ${ex.alternativa ? `<div class="cf-alt-pill">🟢 Alternativa: ${escHtmlRutinaCDM(ex.alternativa)}</div>` : ""}
+                ${ex.forma ? `<small style="display:block; margin-top:0.38rem; color:var(--ink-500); font-size:0.76rem;">💡 ${escHtmlRutinaCDM(ex.forma)}</small>` : ""}
+            </div>
+        </div>
+    `;
+}
+
+// Mantener compatibilidad con jugador-ficha.js (sin muñecos en Gym ni CrossFit)
 function renderTarjetaRutinaProAdmin(r) {
     asegurarVideotecaCargada();
+    const esCF = esRutinaModoCrossFitCDM(r);
     const totalSeries = (r.ejercicios || []).reduce((a, ex) => a + (parseInt(ex.series, 10) || 0), 0);
+
     const items = (r.ejercicios || []).map((ex, i) => {
         const vid = buscarVideoDeEjercicioPorNombreCDM(ex.nombre);
+        const bloqueInfo = esCF && ex.bloqueCF ? obtenerBloqueDefCF(ex.bloqueCF) : null;
+        const miniatura = vid?.imagenPreview
+            ? `<img src="${escHtmlRutinaCDM(vid.imagenPreview)}" alt="${escHtmlRutinaCDM(ex.nombre)}" onclick="abrirModalReproductorEjercicio(${vid.id})" style="width:58px; height:44px; object-fit:cover; border-radius:9px; cursor:pointer; flex-shrink:0; border:1px solid var(--line-strong);">`
+            : `<div style="width:32px; height:32px; border-radius:9px; background:${esCF ? "rgba(234,88,12,0.12)" : "var(--cdm-50)"}; color:${esCF ? "#ea580c" : "var(--cdm-700)"}; font-weight:800; font-size:0.84rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${i + 1}</div>`;
+
         return `
             <div class="routine-pro-ex-item">
-                ${renderMiniHombrecitoSVG(ex.nombre, r.objetivo || "")}
+                ${miniatura}
                 <div class="routine-pro-ex-body">
+                    ${bloqueInfo ? `<small style="display:block; font-size:0.68rem; font-weight:800; color:#ea580c; margin-bottom:2px;">${bloqueInfo.icono} ${bloqueInfo.label}</small>` : ""}
                     <div class="routine-pro-ex-title-row">
-                        <strong>${i + 1}. ${ex.nombre}</strong>
+                        <strong>${i + 1}. ${escHtmlRutinaCDM(ex.nombre)}</strong>
                         ${vid ? `<button type="button" class="routine-video-mini-btn" onclick="abrirModalReproductorEjercicio(${vid.id})">▶ Video</button>` : ""}
                     </div>
                     <div class="routine-pro-ex-pills">
-                        <span class="r-pill r-pill-series">${ex.series} × ${ex.reps}</span>
-                        <span class="r-pill r-pill-carga">${ex.peso || "A ajustar"}</span>
-                        <span class="r-pill r-pill-pausa">${ex.pausa || "90s"}</span>
+                        <span class="r-pill r-pill-series">${escHtmlRutinaCDM(ex.series)} × ${escHtmlRutinaCDM(ex.reps)}</span>
+                        ${ex.peso && ex.peso !== "A ajustar" ? `<span class="r-pill r-pill-carga">${escHtmlRutinaCDM(ex.peso)}</span>` : ""}
+                        ${ex.pausa && (!esCF || ex.pausa !== "Libre") ? `<span class="r-pill r-pill-pausa">${escHtmlRutinaCDM(ex.pausa)}</span>` : ""}
                     </div>
+                    ${ex.alternativa ? `<div class="cf-alt-pill">🟢 Alternativa: ${escHtmlRutinaCDM(ex.alternativa)}</div>` : ""}
                 </div>
             </div>
         `;
     }).join("");
 
+    const headerStyle = esCF ? `style="background:linear-gradient(135deg, #c2410c, #1c1917);"` : "";
+    const chipsCF = esCF ? [
+        r.formatoCF ? `🔥 ${r.formatoCF}` : "",
+        r.duracionCF ? `⏱️ ${r.duracionCF}` : "",
+        r.estimuloCF ? `⚡ ${r.estimuloCF}` : ""
+    ].filter(Boolean).join(" • ") : "";
+
     return `
         <div class="routine-pro-card">
-            <div class="routine-pro-header routine-theme-fuerza">
+            <div class="routine-pro-header routine-theme-fuerza" ${headerStyle}>
                 <div class="routine-pro-header-top">
                     <span class="routine-dest-badge">${obtenerEtiquetaDestinoRutinaCDM(r)}</span>
                     <button type="button" class="routine-del-btn" onclick="borrarRutinaGlobal(${r.id})"><i class="ri-delete-bin-line"></i></button>
                 </div>
-                <h4 class="routine-pro-title">${r.nombre}</h4>
-                <div class="routine-pro-meta"><span>🎯 ${r.objetivo}</span><span>•</span><span>${(r.ejercicios || []).length} ej. / ${totalSeries} series</span></div>
+                <h4 class="routine-pro-title">${escHtmlRutinaCDM(r.nombre)}</h4>
+                <div class="routine-pro-meta">
+                    <span>${chipsCF || `🎯 ${escHtmlRutinaCDM(r.objetivo)}`}</span>
+                    <span>•</span>
+                    <span>${(r.ejercicios || []).length} ${esCF ? "mov." : `ej. / ${totalSeries} series`}</span>
+                </div>
             </div>
             <div class="routine-pro-ex-list">${items}</div>
             <div class="routine-pro-footer">
@@ -2484,6 +2965,106 @@ function renderTarjetaRutinaProAdmin(r) {
     `;
 }
 
+// --- PIZARRA MODERNA CROSSFIT + MODO TV ---
+function renderPizarraCrossFitHTML(r, cat, dest, esTV = false) {
+    const letras = ["A", "B", "C", "D"];
+    const grupos = new Map();
+    BLOQUES_SESION_CF_CDM.forEach(b => grupos.set(b.id, []));
+    (r.ejercicios || []).forEach(ex => {
+        const clave = grupos.has(ex.bloqueCF) ? ex.bloqueCF : "wod";
+        grupos.get(clave).push(ex);
+    });
+
+    let colIdx = 0;
+    const columnasHTML = BLOQUES_SESION_CF_CDM.map(b => {
+        const items = grupos.get(b.id) || [];
+        if (!items.length) return "";
+        const letra = letras[colIdx++] || "•";
+        return `
+            <div class="cf-board-col cf-col-${b.id}">
+                <div class="cf-board-col-head">
+                    <div class="cf-board-letter">${letra}</div>
+                    <div>
+                        <h4>${b.label}</h4>
+                        <small>${b.desc}</small>
+                    </div>
+                </div>
+                ${items.map(ex => {
+                    const vid = buscarVideoDeEjercicioPorNombreCDM(ex.nombre);
+                    const cargaLimpia = ex.peso && ex.peso !== "A ajustar" ? ex.peso : "";
+                    const pausaLimpia = ex.pausa && ex.pausa !== "Libre" ? `Pausa ${ex.pausa}` : "";
+                    const dosis = [
+                        ex.series && ex.reps ? `${ex.series} × ${ex.reps}` : (ex.reps || ex.series || ""),
+                        cargaLimpia,
+                        pausaLimpia
+                    ].filter(Boolean).join(" • ");
+
+                    return `
+                        <div class="cf-board-item">
+                            ${vid?.imagenPreview ? `<img class="cf-board-thumb" src="${escHtmlRutinaCDM(vid.imagenPreview)}" alt="${escHtmlRutinaCDM(ex.nombre)}" onclick="abrirModalReproductorEjercicio(${vid.id})">` : ""}
+                            <div style="flex:1; min-width:0;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+                                    <div class="cf-board-item-name">${escHtmlRutinaCDM(ex.nombre)}</div>
+                                    ${vid ? `<button type="button" class="routine-video-mini-btn" onclick="abrirModalReproductorEjercicio(${vid.id})">▶ Video</button>` : ""}
+                                </div>
+                                ${dosis ? `<div class="cf-board-item-dose">${escHtmlRutinaCDM(dosis)}</div>` : ""}
+                                ${ex.alternativa ? `<div class="cf-alt-pill">🟢 Iniciante: ${escHtmlRutinaCDM(ex.alternativa)}</div>` : ""}
+                                ${ex.forma ? `<div class="cf-board-item-note">💡 ${escHtmlRutinaCDM(ex.forma)}</div>` : ""}
+                            </div>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        `;
+    }).join("");
+
+    return `
+        <div class="cf-board">
+            <div class="cf-board-top">
+                <div>
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                        <span class="cf-chip-main">${escHtmlRutinaCDM(cat.nombre)}</span>
+                        <span class="cf-chip-sub">${escHtmlRutinaCDM(dest)}</span>
+                        <span class="cf-chip-sub">${escHtmlRutinaCDM(r.nivel || "Intermedio")}</span>
+                        ${r.dias ? `<span class="cf-chip-sub">📅 ${escHtmlRutinaCDM(r.dias)}</span>` : ""}
+                    </div>
+                    <h3 class="cf-board-title">${escHtmlRutinaCDM(r.nombre)}</h3>
+                    ${(r.formatoCF || r.duracionCF || r.estimuloCF) ? `
+                        <div class="cf-board-chips">
+                            ${r.formatoCF ? `<span class="cf-chip-main">🔥 ${escHtmlRutinaCDM(r.formatoCF)}</span>` : ""}
+                            ${r.duracionCF ? `<span class="cf-chip-sub">⏱️ ${escHtmlRutinaCDM(r.duracionCF)}</span>` : ""}
+                            ${r.estimuloCF ? `<span class="cf-chip-sub">⚡ ${escHtmlRutinaCDM(r.estimuloCF)}</span>` : ""}
+                        </div>
+                    ` : ""}
+                </div>
+                ${!esTV ? `<button type="button" class="btn btn-secondary btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.25);" onclick="abrirModoPizarraTV(${r.id})">📺 Modo TV</button>` : ""}
+            </div>
+            <div class="cf-board-grid">${columnasHTML}</div>
+            ${r.notas ? `<div class="cf-board-notes"><b>💡 Indicaciones del Coach:</b> ${escHtmlRutinaCDM(r.notas)}</div>` : ""}
+        </div>
+    `;
+}
+
+window.abrirModoPizarraTV = function (idR) {
+    const r = (baseRutinas || []).find(x => Number(x.id) === Number(idR));
+    if (!r) return;
+    const cats = obtenerCategoriasVisualesRutinasCDM();
+    const cat = cats.find(c => c.id === inferirCategoriaVisualRutinaCDM(r, cats)) || cats[0];
+    const dest = obtenerEtiquetaDestinoRutinaCDM(r);
+
+    document.getElementById("cdmOverlayPizarraTV")?.remove();
+    const ov = document.createElement("div");
+    ov.id = "cdmOverlayPizarraTV";
+    ov.className = "cf-tv-overlay";
+    ov.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="color:#94a3b8; font-weight:700; font-size:0.9rem;">🔥 PIZARRA DEL BOX — MODO TV</span>
+            <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('cdmOverlayPizarraTV')?.remove()">✕ Cerrar Modo TV</button>
+        </div>
+        ${renderPizarraCrossFitHTML(r, cat, dest, true)}
+    `;
+    document.body.appendChild(ov);
+};
 // --- RENDERIZADOR PRINCIPAL EN 3 CAPAS DENTRO DE #contenedorTarjetasRutinasAdminGym ---
 
 function renderizarListaRutinasAdminGym() {
@@ -2494,8 +3075,25 @@ function renderizarListaRutinasAdminGym() {
     asegurarVideotecaCargada();
     cont.className = "rvis-root";
 
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
     const cats = obtenerCategoriasVisualesRutinasCDM();
-    const rutinasContexto = obtenerRutinasDelContextoVisualCDM();
+    let rutinasContexto = obtenerRutinasDelContextoVisualCDM();
+
+    // En Solo CrossFit, ocultar plantillas viejas de Biblioteca de musculación/gym
+    if (est.soloCrossfit) {
+        const idsGymBase = new Set(["hipertrofia", "fuerza", "rehabilitacion", "aerobico", "levantamiento", "funcional"]);
+        const titulosGymBase = new Set(
+            Object.values(typeof PLANTILLAS_RUTINA_MODAL_CDM !== "undefined" ? PLANTILLAS_RUTINA_MODAL_CDM : {})
+                .map(t => String(t.titulo || "").trim().toLowerCase())
+        );
+        rutinasContexto = rutinasContexto.filter(r => {
+            if (!r.esPlantillaBiblioteca) return true;
+            if (idsGymBase.has(r.categoriaVisualId)) return false;
+            if (titulosGymBase.has(String(r.nombre || "").trim().toLowerCase())) return false;
+            return true;
+        });
+    }
+
     const totalPlantillas = (baseRutinas || []).filter(r => r?.esPlantillaBiblioteca).length;
     const fId = document.getElementById("filtroPersonaRutinasAdmin")?.value || "TODAS";
 
@@ -2504,7 +3102,7 @@ function renderizarListaRutinasAdminGym() {
             <div class="rvis-filters">
                 <div class="rvis-search">
                     <i class="ri-search-line" style="color:var(--ink-500);"></i>
-                    <input type="text" placeholder="Buscar categoría, rutina o ejercicio..." value="${escHtmlRutinaCDM(estadoVistaRutinasCDM.busqueda)}"
+                    <input type="text" placeholder="${est.soloCrossfit ? "Buscar sesión, WOD o movimiento..." : "Buscar categoría, rutina o ejercicio..."}" value="${escHtmlRutinaCDM(estadoVistaRutinasCDM.busqueda)}"
                            oninput="filtrarVisualRutinasCDM('busqueda', this.value)">
                 </div>
                 <select class="rvis-pill-sel" onchange="filtrarVisualRutinasCDM('origen', this.value)">
@@ -2514,29 +3112,95 @@ function renderizarListaRutinasAdminGym() {
                 </select>
                 <select class="rvis-pill-sel" onchange="filtrarVisualRutinasCDM('nivel', this.value)">
                     <option value="TODOS" ${estadoVistaRutinasCDM.nivel === "TODOS" ? "selected" : ""}>Todos los niveles</option>
-                    <option value="Principiante" ${estadoVistaRutinasCDM.nivel === "Principiante" ? "selected" : ""}>Principiante</option>
+                    <option value="Principiante" ${estadoVistaRutinasCDM.nivel === "Principiante" ? "selected" : ""}>${est.soloCrossfit ? "Iniciante / Scaled" : "Principiante"}</option>
                     <option value="Intermedio" ${estadoVistaRutinasCDM.nivel === "Intermedio" ? "selected" : ""}>Intermedio</option>
-                    <option value="Avanzado" ${estadoVistaRutinasCDM.nivel === "Avanzado" ? "selected" : ""}>Avanzado</option>
+                    <option value="Avanzado" ${estadoVistaRutinasCDM.nivel === "Avanzado" ? "selected" : ""}>${est.soloCrossfit ? "Avanzado / Rx" : "Avanzado"}</option>
                 </select>
             </div>
             <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-                ${totalPlantillas === 0 ? `<button type="button" class="btn btn-secondary btn-sm" onclick="cargarBibliotecaBaseRutinasCDM()">✨ Cargar Biblioteca Base</button>` : ""}
+                ${(!est.soloCrossfit && totalPlantillas === 0) ? `<button type="button" class="btn btn-secondary btn-sm" onclick="cargarBibliotecaBaseRutinasCDM()">✨ Cargar Biblioteca Base</button>` : ""}
                 <button type="button" class="btn btn-secondary btn-sm" onclick="abrirModalCategoriaVisualCDM(null)">+ Categoría</button>
             </div>
         </div>
     `;
 
-    // CAPA 3: INTERIOR DE UNA RUTINA
+    // CAPA 3: INTERIOR DE UNA RUTINA / SESIÓN
     if (estadoVistaRutinasCDM.capa === "detalle") {
         const r = (baseRutinas || []).find(x => Number(x.id) === Number(estadoVistaRutinasCDM.rutinaId));
         if (!r) {
             estadoVistaRutinasCDM.capa = "lista";
             return renderizarListaRutinasAdminGym();
         }
+        const esCF = esRutinaModoCrossFitCDM(r);
         const catId = inferirCategoriaVisualRutinaCDM(r, cats);
         const cat = cats.find(c => c.id === catId) || cats[0];
         const totalSeries = (r.ejercicios || []).reduce((a, ex) => a + (parseInt(ex.series, 10) || 0), 0);
         const dest = obtenerEtiquetaDestinoRutinaCDM(r);
+        if (esCF) {
+            cont.innerHTML = `
+                <div class="rvis-bar">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="navegarCapaRutinasCDM('lista', '${escHtmlRutinaCDM(cat.id)}')">
+                        ← Volver a ${escHtmlRutinaCDM(cat.nombre)}
+                    </button>
+                    <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="abrirModalAsignarRutinaVisualCDM(${r.id})">👤 Asignar</button>
+                        <button type="button" class="btn btn-whatsapp btn-sm" onclick="enviarWhatsAppRutinaDirecto(${r.id})"><i class="ri-whatsapp-line"></i> Enviar WA</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="copiarRutinaPortapapeles(${r.id})">📋 Copiar</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="abrirModalCrearRutinaCDM(null, ${r.id}, '${escHtmlRutinaCDM(cat.id)}')">✏️ Editar</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="borrarRutinaGlobal(${r.id})">🗑️</button>
+                    </div>
+                </div>
+                ${renderPizarraCrossFitHTML(r, cat, dest, false)}
+            `;
+            return;
+        }
+
+        let cuerpoEjerciciosHTML = "";
+        if (esCF) {
+            const grupos = new Map();
+            BLOQUES_SESION_CF_CDM.forEach(b => grupos.set(b.id, []));
+            (r.ejercicios || []).forEach((ex, i) => {
+                const clave = grupos.has(ex.bloqueCF) ? ex.bloqueCF : "wod";
+                grupos.get(clave).push({ ex, idx: i });
+            });
+
+            let nFase = 0;
+            const fasesHTML = BLOQUES_SESION_CF_CDM.map(b => {
+                const itemsFase = grupos.get(b.id) || [];
+                if (!itemsFase.length) return "";
+                nFase++;
+                return `
+                    <div class="cf-phase-box cf-phase-${b.id}">
+                        <div class="cf-phase-head">
+                            <div class="cf-phase-head-left">
+                                <span class="cf-phase-step">Fase ${nFase}</span>
+                                <span class="cf-phase-title">${b.icono} ${b.label}</span>
+                            </div>
+                            <span class="cf-phase-desc">${b.desc} • ${itemsFase.length} ${itemsFase.length === 1 ? "movimiento" : "movimientos"}</span>
+                        </div>
+                        <div class="cf-phase-body">
+                            ${itemsFase.map((item, j) => renderTarjetaEjercicioDetalleCDM(item.ex, j, true)).join("")}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            cuerpoEjerciciosHTML = `<div class="cf-phases-stack">${fasesHTML}</div>`;
+        } else {
+            cuerpoEjerciciosHTML = `
+                <div class="rvis-ex-grid">
+                    ${(r.ejercicios || []).map((ex, idx) => renderTarjetaEjercicioDetalleCDM(ex, idx, false)).join("")}
+                </div>
+            `;
+        }
+
+        const chipsHeroCF = esCF ? `
+            <div class="cf-hero-chips">
+                ${r.formatoCF ? `<span class="cf-chip-main">🔥 ${escHtmlRutinaCDM(r.formatoCF)}</span>` : ""}
+                ${r.duracionCF ? `<span class="cf-chip-sub">⏱️ ${escHtmlRutinaCDM(r.duracionCF)}</span>` : ""}
+                ${r.estimuloCF ? `<span class="cf-chip-sub">⚡ ${escHtmlRutinaCDM(r.estimuloCF)}</span>` : ""}
+            </div>
+        ` : "";
 
         cont.innerHTML = `
             <div class="rvis-bar">
@@ -2552,44 +3216,24 @@ function renderizarListaRutinasAdminGym() {
                 </div>
             </div>
 
-            <div class="rvis-hero">
+            <div class="rvis-hero ${esCF ? "cf-hero-card" : ""}">
                 <img src="${escHtmlRutinaCDM(r.imagenPortada || cat.imagen)}" alt="${escHtmlRutinaCDM(r.nombre)}">
                 <div class="rvis-hero-body">
                     <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.4rem;">
-                        <span class="rvis-pro-badge" style="margin-left:0;">${escHtmlRutinaCDM(cat.nombre)}</span>
+                        <span class="rvis-pro-badge" style="margin-left:0; ${esCF ? "background:#f97316; color:#ffffff;" : ""}">${escHtmlRutinaCDM(cat.nombre)}</span>
                         <span class="rvis-dest-pill">${escHtmlRutinaCDM(dest)}</span>
                         <span class="rvis-dest-pill">${escHtmlRutinaCDM(r.nivel || "Intermedio")}</span>
                         ${r.dias ? `<span class="rvis-dest-pill">📅 ${escHtmlRutinaCDM(r.dias)}</span>` : ""}
                     </div>
                     <h3 style="margin:0; font-size:1.5rem; font-weight:800; color:#ffffff;">${escHtmlRutinaCDM(r.nombre)}</h3>
-                    <small style="color:#e2e8f0; font-size:0.82rem;">🏋️ ${(r.ejercicios || []).length} ejercicios • ${totalSeries} series totales • 🎯 ${escHtmlRutinaCDM(r.objetivo || cat.nombre)}</small>
+                    <small style="color:#e2e8f0; font-size:0.82rem;">${esCF ? `🔥 ${(r.ejercicios || []).length} movimientos en bloque` : `🏋️ ${(r.ejercicios || []).length} ejercicios • ${totalSeries} series totales`} • 🎯 ${escHtmlRutinaCDM(r.objetivo || cat.nombre)}</small>
+                    ${chipsHeroCF}
                 </div>
             </div>
 
-            ${r.notas ? `<div style="background:var(--cdm-50); border-left:4px solid var(--cdm-500); border-radius:12px; padding:0.75rem 1rem; font-size:0.83rem;"><b>💡 Indicaciones:</b> ${escHtmlRutinaCDM(r.notas)}</div>` : ""}
+            ${r.notas ? `<div style="background:var(--cdm-50); border-left:4px solid ${esCF ? "#ea580c" : "var(--cdm-500)"}; border-radius:12px; padding:0.75rem 1rem; font-size:0.83rem;"><b>💡 Indicaciones:</b> ${escHtmlRutinaCDM(r.notas)}</div>` : ""}
 
-            <div class="rvis-ex-grid">
-                ${(r.ejercicios || []).map((ex, idx) => {
-                    const vid = buscarVideoDeEjercicioPorNombreCDM(ex.nombre);
-                    return `
-                        <div class="rvis-ex-card">
-                            ${renderMiniHombrecitoSVG(ex.nombre, r.objetivo || "")}
-                            <div style="flex:1; min-width:0;">
-                                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
-                                    <strong style="font-size:0.95rem; color:var(--ink-900);">${idx + 1}. ${escHtmlRutinaCDM(ex.nombre)}</strong>
-                                    ${vid ? `<button type="button" class="routine-video-mini-btn" onclick="abrirModalReproductorEjercicio(${vid.id})">▶ Video</button>` : ""}
-                                </div>
-                                <div class="routine-pro-ex-pills" style="margin-top:0.35rem;">
-                                    <span class="r-pill r-pill-series">${escHtmlRutinaCDM(ex.series)} × ${escHtmlRutinaCDM(ex.reps)}</span>
-                                    <span class="r-pill r-pill-carga">${escHtmlRutinaCDM(ex.peso || "A ajustar")}</span>
-                                    <span class="r-pill r-pill-pausa">${escHtmlRutinaCDM(ex.pausa || "90s")}</span>
-                                </div>
-                                ${ex.forma ? `<small style="display:block; margin-top:0.38rem; color:var(--ink-500); font-size:0.76rem;">💡 ${escHtmlRutinaCDM(ex.forma)}</small>` : ""}
-                            </div>
-                        </div>
-                    `;
-                }).join("")}
-            </div>
+            ${cuerpoEjerciciosHTML}
         `;
         return;
     }
@@ -2609,7 +3253,7 @@ function renderizarListaRutinasAdminGym() {
                     ← Volver a Categorías
                 </button>
                 <button type="button" class="btn btn-primary btn-sm" onclick="abrirModalCrearRutinaCDM(null, null, '${escHtmlRutinaCDM(cat.id)}')">
-                    + Nueva Rutina en ${escHtmlRutinaCDM(cat.nombre)}
+                    + Nueva ${est.soloCrossfit ? "Sesión" : "Rutina"} en ${escHtmlRutinaCDM(cat.nombre)}
                 </button>
             </div>
 
@@ -2626,14 +3270,15 @@ function renderizarListaRutinasAdminGym() {
 
             ${listaCat.length === 0 ? `
                 <div class="empty-box" style="text-align:center; padding:2rem;">
-                    Todavía no hay rutinas en <b>${escHtmlRutinaCDM(cat.nombre)}</b>.<br>
+                    Todavía no hay ${est.soloCrossfit ? "sesiones" : "rutinas"} en <b>${escHtmlRutinaCDM(cat.nombre)}</b>.<br>
                     <button type="button" class="btn btn-primary btn-sm" style="margin-top:0.75rem;" onclick="abrirModalCrearRutinaCDM(null, null, '${escHtmlRutinaCDM(cat.id)}')">
-                        + Crear primera rutina en ${escHtmlRutinaCDM(cat.nombre)}
+                        + Crear primera ${est.soloCrossfit ? "sesión" : "rutina"} en ${escHtmlRutinaCDM(cat.nombre)}
                     </button>
                 </div>
             ` : `
                 <div class="rvis-poster-grid">
                     ${listaCat.map(r => {
+                        const esCF = esRutinaModoCrossFitCDM(r);
                         const cantEj = (r.ejercicios || []).length;
                         const totalSer = (r.ejercicios || []).reduce((a, ex) => a + (parseInt(ex.series, 10) || 0), 0);
                         const dest = obtenerEtiquetaDestinoRutinaCDM(r);
@@ -2645,17 +3290,17 @@ function renderizarListaRutinasAdminGym() {
                                 <div class="rvis-poster-overlay"></div>
                                 <div class="rvis-poster-top">
                                     <span class="rvis-dest-pill" title="${escHtmlRutinaCDM(dest)}">${escHtmlRutinaCDM(dest)}</span>
-                                    <span class="rvis-pro-badge">${escHtmlRutinaCDM(r.nivel || "General")}</span>
+                                    <span class="rvis-pro-badge" ${esCF ? 'style="background:#f97316; color:#fff;"' : ""}>${escHtmlRutinaCDM(r.formatoCF ? r.formatoCF.split("(")[0].trim() : (r.nivel || "General"))}</span>
                                 </div>
                                 <div class="rvis-poster-bottom">
                                     <h4>${escHtmlRutinaCDM(r.nombre)}</h4>
                                     <div class="rvis-poster-meta">
-                                        <span>🏋️ ${cantEj} ej.</span>
+                                        <span>${esCF ? "🔥" : "🏋️"} ${cantEj} ${esCF ? "mov." : "ej."}</span>
                                         <span>•</span>
-                                        <span>${totalSer} series</span>
+                                        <span>${esCF && r.duracionCF ? `⏱️ ${escHtmlRutinaCDM(r.duracionCF)}` : `${totalSer} series`}</span>
                                         ${r.dias ? `<span>• ${escHtmlRutinaCDM(r.dias)}</span>` : ""}
                                     </div>
-                                    <div class="rvis-bar-track"><div class="rvis-bar-fill" style="width:${pct}%;"></div></div>
+                                    <div class="rvis-bar-track"><div class="rvis-bar-fill" style="width:${pct}%; ${esCF ? "background:#fb923c;" : ""}"></div></div>
                                 </div>
                             </div>
                         `;
@@ -2675,7 +3320,6 @@ function renderizarListaRutinasAdminGym() {
         return enCat || enRut;
     });
 
-    // Si en el filtro superior eligió una persona puntual, mostrar acceso directo a sus rutinas arriba
     let bannerPersonaHTML = "";
     if (fId !== "TODAS" && fId !== "SOLO_GRUPALES") {
         const pers = (basePersonas || []).find(p => String(p.id) === String(fId));
@@ -2683,10 +3327,10 @@ function renderizarListaRutinasAdminGym() {
         if (pers) {
             bannerPersonaHTML = `
                 <div class="rvis-person-banner">
-                    <strong style="font-size:0.86rem; color:var(--cdm-700);">👤 Rutinas asignadas a ${escHtmlRutinaCDM(pers.nombre)} ${escHtmlRutinaCDM(pers.apellido)} (${rutsPers.length}):</strong>
+                    <strong style="font-size:0.86rem; color:var(--cdm-700);">👤 ${est.soloCrossfit ? "Sesiones" : "Rutinas"} asignadas a ${escHtmlRutinaCDM(pers.nombre)} ${escHtmlRutinaCDM(pers.apellido)} (${rutsPers.length}):</strong>
                     <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
                         ${rutsPers.length
-                            ? rutsPers.map(r => `<button type="button" class="btn btn-primary btn-sm" onclick="navegarCapaRutinasCDM('detalle', ${r.id})">🏋️ ${escHtmlRutinaCDM(r.nombre)}</button>`).join("")
+                            ? rutsPers.map(r => `<button type="button" class="btn btn-primary btn-sm" onclick="navegarCapaRutinasCDM('detalle', ${r.id})">${est.soloCrossfit ? "🔥" : "🏋️"} ${escHtmlRutinaCDM(r.nombre)}</button>`).join("")
                             : `<small style="color:var(--ink-500);">Todavía no tiene rutinas asignadas. Entrá a cualquier categoría abajo y asignale una.</small>`}
                     </div>
                 </div>
@@ -2702,6 +3346,7 @@ function renderizarListaRutinasAdminGym() {
                 const rutsCat = rutinasContexto.filter(r => inferirCategoriaVisualRutinaCDM(r, cats) === cat.id);
                 const cantAsig = rutsCat.filter(r => !r.esPlantillaBiblioteca).length;
                 const pct = Math.min(100, Math.max(18, rutsCat.length * 22));
+                const esCatCF = String(cat.id || "").startsWith("cf_");
                 return `
                     <div class="rvis-poster-card" onclick="navegarCapaRutinasCDM('lista', '${escHtmlRutinaCDM(cat.id)}')">
                         <img class="rvis-poster-img" src="${escHtmlRutinaCDM(cat.imagen)}" alt="${escHtmlRutinaCDM(cat.nombre)}"
@@ -2712,16 +3357,16 @@ function renderizarListaRutinasAdminGym() {
                                     onclick="event.stopPropagation(); abrirModalCategoriaVisualCDM('${escHtmlRutinaCDM(cat.id)}')">
                                 <i class="ri-pencil-line"></i>
                             </button>
-                            ${cat.badge ? `<span class="rvis-pro-badge">${escHtmlRutinaCDM(cat.badge)}</span>` : ""}
+                            ${cat.badge ? `<span class="rvis-pro-badge" ${esCatCF ? 'style="background:#f97316; color:#fff;"' : ""}>${escHtmlRutinaCDM(cat.badge)}</span>` : ""}
                         </div>
                         <div class="rvis-poster-bottom">
                             <h4>${escHtmlRutinaCDM(cat.nombre)}</h4>
                             <div class="rvis-poster-meta">
-                                <span>📋 ${rutsCat.length} ${rutsCat.length === 1 ? "rutina" : "rutinas"}</span>
+                                <span>📋 ${rutsCat.length} ${rutsCat.length === 1 ? (esCatCF ? "sesión" : "rutina") : (esCatCF ? "sesiones" : "rutinas")}</span>
                                 <span>•</span>
                                 <span>👥 ${cantAsig} asig.</span>
                             </div>
-                            <div class="rvis-bar-track"><div class="rvis-bar-fill" style="width:${pct}%;"></div></div>
+                            <div class="rvis-bar-track"><div class="rvis-bar-fill" style="width:${pct}%; ${esCatCF ? "background:#fb923c;" : ""}"></div></div>
                         </div>
                     </div>
                 `;
@@ -2731,14 +3376,59 @@ function renderizarListaRutinasAdminGym() {
 }
 
 function armarMensajeWhatsAppRutina(r, dest) {
-    const club = obtenerLicenciaConfigCDM().nombreEntidad.toUpperCase();
-    let msg = `💙🤍 *${club}*\n📌 *Para:* ${dest}\n🏋️ *Rutina:* ${r.nombre} (${r.objetivo})\n🗓️ ${r.dias}\n----------------------------------\n\n`;
-    (r.ejercicios || []).forEach((ex, i) => {
-        const vid = buscarVideoDeEjercicioPorNombreCDM(ex.nombre);
-        msg += `*${i + 1}. ${ex.nombre.toUpperCase()}*\n• ${ex.series} × ${ex.reps} | ${ex.peso} | ${ex.pausa}\n`;
-        if (vid?.videoUrl && !vid.esVideoLocal) msg += `🎥 ${vid.videoUrl}\n`;
-        msg += `\n`;
-    });
+    const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : {};
+    const esCF = esRutinaModoCrossFitCDM(r);
+    const club = (lic.nombreEntidad || "ENTRENAMIENTO").toUpperCase();
+    const esCDM = lic.claveClub === "cdm_adelia_maria_principal";
+    const icono = esCDM ? "💙🤍" : (esCF ? "🔥" : "🏋️");
+
+    let msg = `${icono} *${club}*\n📌 *Para:* ${dest}\n`;
+    msg += `${esCF ? "🔥 *Sesión:*" : "🏋️ *Rutina:*"} ${r.nombre}${!esCF && r.objetivo ? ` (${r.objetivo})` : ""}\n`;
+    if (esCF && (r.formatoCF || r.duracionCF || r.estimuloCF)) {
+        const meta = [
+            r.formatoCF ? `Formato: ${r.formatoCF}` : "",
+            r.duracionCF ? `⏱️ ${r.duracionCF}` : "",
+            r.estimuloCF ? `⚡ ${r.estimuloCF}` : ""
+        ].filter(Boolean).join(" | ");
+        msg += `📋 ${meta}\n`;
+    }
+    msg += `🗓️ ${r.dias || "Plan asignado"}\n----------------------------------\n\n`;
+
+    if (esCF) {
+        const grupos = new Map();
+        BLOQUES_SESION_CF_CDM.forEach(b => grupos.set(b.id, []));
+        (r.ejercicios || []).forEach(ex => {
+            const k = grupos.has(ex.bloqueCF) ? ex.bloqueCF : "wod";
+            grupos.get(k).push(ex);
+        });
+
+        BLOQUES_SESION_CF_CDM.forEach(b => {
+            const lista = grupos.get(b.id) || [];
+            if (!lista.length) return;
+            msg += `${b.icono} *${b.label.toUpperCase()}*\n`;
+            lista.forEach((ex, i) => {
+                const vid = buscarVideoDeEjercicioPorNombreCDM(ex.nombre);
+                msg += `• *${i + 1}. ${ex.nombre}* — ${ex.series} × ${ex.reps}${ex.peso ? ` | ${ex.peso}` : ""}${ex.pausa && ex.pausa !== "Libre" ? ` | Pausa ${ex.pausa}` : ""}\n`;
+                if (ex.alternativa) msg += `  🟢 Alternativa: ${ex.alternativa}\n`;
+                if (ex.forma) msg += `  💡 ${ex.forma}\n`;
+                if (vid?.videoUrl && !vid.esVideoLocal && /^https?:\/\//i.test(String(vid.videoUrl).trim())) {
+                    msg += `  🎥 ${vid.videoUrl}\n`;
+                }
+            });
+            msg += `\n`;
+        });
+    } else {
+        (r.ejercicios || []).forEach((ex, i) => {
+            const vid = buscarVideoDeEjercicioPorNombreCDM(ex.nombre);
+            msg += `*${i + 1}. ${ex.nombre.toUpperCase()}*\n• ${ex.series} × ${ex.reps} | ${ex.peso || "A ajustar"} | ${ex.pausa || "90s"}\n`;
+            if (vid?.videoUrl && !vid.esVideoLocal && /^https?:\/\//i.test(String(vid.videoUrl).trim())) {
+                msg += `🎥 ${vid.videoUrl}\n`;
+            }
+            msg += `\n`;
+        });
+    }
+
+    if (r.notas) msg += `💡 *Indicaciones:* ${r.notas}\n`;
     return msg;
 }
 
@@ -2768,6 +3458,94 @@ function borrarRutinaGlobal(idR) {
     renderizarListaRutinasAdminGym();
 }
 
+// --- VIDEOTECA DE EJERCICIOS (GYM + CROSSFIT CON VIDEOS REALES) ---
+
+function renderizarVideotecaGym() {
+    const cont = document.getElementById("contenedorGridVideotecaGym") || document.getElementById("contenedorTarjetasVideotecaGym");
+    if (!cont) return;
+    cont.classList.add("videoteca-grid");
+    asegurarVideotecaCargada();
+
+    const est = obtenerEstadoModulosGymCFRutinasCDM();
+    const q = (document.getElementById("inputBuscarVideoteca")?.value || "").toLowerCase().trim();
+    const grupo = (document.getElementById("filtroMusculoVideoteca") || document.getElementById("filtroGrupoVideoteca"))?.value || "TODOS";
+
+    let lista = [...(baseVideoteca || [])];
+
+    // Si CrossFit no está activo en el comercio, ocultar ejercicios de CrossFit
+    if (!est.tieneCrossfit) {
+        lista = lista.filter(ex => !String(ex?.grupo || "").toLowerCase().startsWith("crossfit"));
+    }
+
+    // Si es Solo CrossFit y está en "TODOS", mostrar primero CrossFit y videos propios del Box
+    if (est.soloCrossfit && grupo === "TODOS") {
+        lista.sort((a, b) => {
+            const aEsCF = String(a?.grupo || "").toLowerCase().startsWith("crossfit") || Boolean(a?.esVideoLocal) ? 0 : 1;
+            const bEsCF = String(b?.grupo || "").toLowerCase().startsWith("crossfit") || Boolean(b?.esVideoLocal) ? 0 : 1;
+            return aEsCF - bEsCF;
+        });
+    }
+
+    if (grupo !== "TODOS") lista = lista.filter(ex => ex.grupo === grupo || ex.grupoSecundario === grupo);
+    if (q) lista = lista.filter(ex => `${ex.nombre} ${ex.grupo} ${ex.equipo}`.toLowerCase().includes(q));
+
+    if (!lista.length) {
+        cont.innerHTML = `<div class="empty-box" style="grid-column:1/-1;"><p style="margin-bottom:0.7rem;">Sin ejercicios con este filtro.</p><button class="btn btn-primary btn-sm" onclick="abrirModalVideotecaProCDM()">+ Subir Video</button> <button class="btn btn-secondary btn-sm" onclick="restaurarVideosPorDefectoVideotecaCDM()">Restaurar Base</button></div>`;
+        return;
+    }
+
+    cont.innerHTML = lista.map(ex => {
+        const urlVid = String(ex.videoUrl || "").trim();
+        const esLocal = Boolean(ex.esVideoLocal || urlVid.startsWith("idb://"));
+        const tieneVideoWeb = /^https?:\/\//i.test(urlVid);
+        const tieneVideoReal = esLocal || tieneVideoWeb;
+
+        const badgeSup = esLocal ? "📹 Propio" : (tieneVideoWeb ? "🎥 Video" : ex.grupo);
+        const badgeSupClass = tieneVideoReal ? "badge-ok" : "badge-celeste";
+        const badgeInf = (ex.seriesSugeridas && ex.repsSugeridas)
+            ? `${ex.seriesSugeridas} × ${ex.repsSugeridas}`
+            : (ex.nivel || "Técnica");
+
+        const queryYT = encodeURIComponent(`${ex.nombre} tecnica ${String(ex.grupo || "").toLowerCase().startsWith("crossfit") ? "crossfit" : "ejercicio"}`);
+
+        return `
+            <div class="video-exercise-card">
+                <div class="video-thumb-box" onclick="abrirModalReproductorEjercicio(${ex.id})">
+                    <img src="${ex.imagenPreview || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=700&q=80'}" alt="${escHtmlRutinaCDM(ex.nombre)}">
+                    <div class="video-play-overlay"><div class="play-circle-btn"><i class="ri-play-fill"></i></div></div>
+                    <span class="badge ${badgeSupClass}" style="position:absolute; top:0.7rem; left:0.7rem;">${badgeSup}</span>
+                    <span class="badge badge-ok" style="position:absolute; bottom:0.7rem; right:0.7rem;">${badgeInf}</span>
+                </div>
+                <div class="video-card-body">
+                    <div>
+                        <h4 style="font-size:1rem; font-weight:800; margin:0 0 0.2rem 0; line-height:1.25;">${escHtmlRutinaCDM(ex.nombre)}</h4>
+                        <small style="color:var(--ink-500); font-weight:700;">🏋️ ${escHtmlRutinaCDM(ex.equipo)}</small>
+                    </div>
+                    <div class="video-cues-box"><b>💡 Clave:</b> ${escHtmlRutinaCDM(ex.clavesTecnicas)}</div>
+                    <div style="display:flex; gap:0.3rem; margin-top:auto; align-items:center; flex-wrap:nowrap;">
+                        <button type="button" class="btn btn-primary btn-sm" style="flex:1; white-space:nowrap;" onclick="abrirModalReproductorEjercicio(${ex.id})">${tieneVideoReal ? "▶ Ver Video" : "▶ Ver Guía"}</button>
+                        ${!tieneVideoReal ? `<a href="https://www.youtube.com/results?search_query=${queryYT}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Ver en YouTube"><i class="ri-youtube-line"></i></a>` : ""}
+                        <button type="button" class="btn btn-secondary btn-sm col-admin-control" style="white-space:nowrap;" onclick="insertarEjercicioDeVideotecaEnRutina(${ex.id})" title="Sumar a rutina">➕ Rutina</button>
+                        <button type="button" class="btn btn-ghost btn-sm col-admin-control" style="padding:0.35rem 0.5rem;" onclick="abrirModalVideotecaProCDM(${ex.id})" title="Editar o subir video propio">✏️</button>
+                        <button type="button" class="btn btn-danger btn-sm col-admin-control" style="padding:0.35rem 0.5rem;" onclick="eliminarEjercicioVideotecaCDM(${ex.id})" title="Eliminar">🗑️</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function enviarVideoEjercicioPorWhatsApp(idEx) {
+    const ex = (baseVideoteca || []).find(x => Number(x.id) === Number(idEx));
+    if (!ex) return;
+    const urlVid = String(ex.videoUrl || "").trim();
+    const linkFinal = /^https?:\/\//i.test(urlVid)
+        ? urlVid
+        : `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.nombre + " tecnica")}`;
+    const lineaVolumen = (ex.seriesSugeridas && ex.repsSugeridas) ? `📊 ${ex.seriesSugeridas} × ${ex.repsSugeridas}\n` : "";
+    const msg = `🏋️ *GUÍA TÉCNICA — ${ex.nombre.toUpperCase()}*\n${lineaVolumen}✅ ${ex.clavesTecnicas}\n🎥 ${linkFinal}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+}
 // =========================================================================
 
 // =========================================================================

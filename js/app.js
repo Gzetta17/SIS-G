@@ -195,7 +195,7 @@ function alternarTemaVisualCDM() {
 
 aplicarTemaGuardadoCDM();
 
-// Guardia inmediato de sesión (soporta carga síncrona de js/login.js en el HTML)
+// Guardia inmediato de sesión (sin duplicar js/login.js)
 (function () {
     const esLogin = window.location.pathname.toLowerCase().includes("login.html");
     const sesion = sessionStorage.getItem("cdm_sesion_activa_v1");
@@ -203,20 +203,22 @@ aplicarTemaGuardadoCDM();
         window.location.replace("login.html");
         return;
     }
-    if (!document.querySelector('script[src*="login.js"]')) {
-        const s = document.createElement("script");
-        s.src = "js/login.js";
-        s.onload = () => {
-            if (typeof verificarAccesoYRolEnApp === "function") verificarAccesoYRolEnApp();
-        };
-        document.head.appendChild(s);
-    } else {
-        document.addEventListener("DOMContentLoaded", () => {
-            if (!document.getElementById("cdmBarraSesionActiva") && typeof verificarAccesoYRolEnApp === "function") {
+    document.addEventListener("DOMContentLoaded", () => {
+        if (typeof verificarAccesoYRolEnApp === "function") {
+            if (!document.getElementById("cdmBarraSesionActiva")) {
                 verificarAccesoYRolEnApp();
             }
-        });
-    }
+            return;
+        }
+        if (!document.querySelector('script[src*="login.js"]')) {
+            const s = document.createElement("script");
+            s.src = "js/login.js";
+            s.onload = () => {
+                if (typeof verificarAccesoYRolEnApp === "function") verificarAccesoYRolEnApp();
+            };
+            document.head.appendChild(s);
+        }
+    });
 })();
 
 // =========================================================================

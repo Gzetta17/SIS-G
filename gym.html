@@ -17,8 +17,8 @@
         var unifKG = !!(lic.configKineGym && lic.configKineGym.modoKineGym && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length));
         if (m.futbol === false) h.setAttribute("data-mod-futbol", "0");
         if (m.hockey === false) h.setAttribute("data-mod-hockey", "0");
-        if (m.gym === false || unifKG) h.setAttribute("data-mod-gym", "0");
-        var soloCons = m.consultorio !== false && Array.isArray(lic.profesionesHabilitadas) && lic.profesionesHabilitadas.length > 0 && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length) && (!m.gym || unifKG);
+        if ((m.gym === false && !m.crossfit) || unifKG) h.setAttribute("data-mod-gym", "0");
+        var soloCons = m.consultorio !== false && Array.isArray(lic.profesionesHabilitadas) && lic.profesionesHabilitadas.length > 0 && !m.futbol && !m.hockey && !(lic.deportesExtra && lic.deportesExtra.length) && ((!m.gym && !m.crossfit) || unifKG);
         if (soloCons) h.setAttribute("data-solo-cons", "1");
     })();
     </script>
@@ -321,5 +321,6 @@
 <script src="js/consultorio.js"></script>
 <script src="js/pro-evaluacion.js"></script>
 <script src="js/portal-permisos.js"></script>
+<script src="js/crossfit-pro.js"></script>
 </body>
 </html>

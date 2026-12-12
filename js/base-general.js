@@ -714,9 +714,31 @@
     };
 
     // =====================================================================
-    // 4. SECCIÓN "🗄️ BASE GENERAL" (EN SOLO GIMNASIO: DIRECTO A BASE DE EJERCICIOS)
+    // 4. SECCIÓN "🗄️ BASE GENERAL" (EN SOLO GIMNASIO / CROSSFIT: BASE DE EJERCICIOS)
     // =====================================================================
     window._bgState = { tab: "jugadores", edadFiltro: "TODAS", depFiltro: "TODOS", busq: "" };
+
+    function obtenerEstadoGymCFBaseGeneral() {
+        const lic = typeof obtenerLicenciaConfigCDM === "function" ? obtenerLicenciaConfigCDM() : {};
+        const mod = lic?.modulos || {};
+        const tieneCrossfit = Boolean(mod.crossfit);
+        const tieneGymTrad = mod.gymTradicional !== undefined
+            ? Boolean(mod.gymTradicional)
+            : Boolean(mod.gym && !mod.crossfit);
+        return {
+            tieneCrossfit,
+            tieneGymTrad,
+            soloCrossfit: tieneCrossfit && !tieneGymTrad
+        };
+    }
+
+    const ETIQUETAS_MEDICION_BG = {
+        fuerza_kg: "🏋️ Kilos + Reps (1RM)",
+        unilateral: "⚖️ Unilateral Izq/Der",
+        salto_cm: "🦘 Salto (cm)",
+        tiempo_seg: "⚡ Tiempo (seg)",
+        reps_puntos: "🔁 Repeticiones"
+    };
 
     window.obtenerCatalogoEjercicios37 = function () {
         return Array.isArray(baseCatalogoEjercicios) ? baseCatalogoEjercicios : [];
@@ -724,6 +746,7 @@
 
     window.abrirModuloBaseGeneral = function (tabOpt = null) {
         const soloGym = esSoloGimnasioBG();
+        const estCF = obtenerEstadoGymCFBaseGeneral();
         if (soloGym) window._bgState.tab = "ejercicios";
         else if (tabOpt) window._bgState.tab = tabOpt;
 
@@ -746,9 +769,13 @@
 
         const h2 = document.querySelector(".topbar-title h2");
         if (h2) {
-            h2.innerHTML = soloGym
-                ? `🏋️ Base de Ejercicios <span class="cat-active-pill">Catálogo del Gimnasio</span>`
-                : `🗄️ Base de Datos General <span class="cat-active-pill">Edades y Ejercicios</span>`;
+            if (soloGym) {
+                h2.innerHTML = estCF.soloCrossfit
+                    ? `🔥 Base de Ejercicios <span class="cat-active-pill">Catálogo del Box</span>`
+                    : `🏋️ Base de Ejercicios <span class="cat-active-pill">Catálogo del Gimnasio</span>`;
+            } else {
+                h2.innerHTML = `🗄️ Base de Datos General <span class="cat-active-pill">Edades y Ejercicios</span>`;
+            }
         }
         renderizarSeccionBaseGeneral();
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -805,15 +832,19 @@
         const nom = document.getElementById("bgEjNom").value.trim();
         const grp = document.getElementById("bgEjGrp").value.trim() || "General";
         const tip = document.getElementById("bgEjTip").value;
-        const pat = document.getElementById("bgEjPatron").value || "squat";
         const vid = (document.getElementById("bgEjVid")?.value || "").trim();
         if (!nom) return;
 
-        agregarEjercicioInventadoAlCatalogoCDM(nom, tip, true, { grupo: grp, patron: pat, video: vid });
+        agregarEjercicioInventadoAlCatalogoCDM(nom, tip, true, { grupo: grp, patron: "general", video: vid });
 
         if (Array.isArray(baseVideoteca)) {
             const norm = normalizarTextoEjercicioCDM(nom);
             if (!baseVideoteca.some(v => normalizarTextoEjercicioCDM(v.nombre) === norm)) {
+                const mYT = vid.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+                const thumbImg = mYT && mYT[1]
+                    ? `https://i.ytimg.com/vi/${mYT[1]}/hqdefault.jpg`
+                    : "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=700&q=80";
+
                 baseVideoteca.unshift({
                     id: Date.now(),
                     nombre: nom,
@@ -821,20 +852,20 @@
                     grupoSecundario: grp,
                     nivel: "Todos los niveles",
                     equipo: "Sala / Libre",
-                    seriesSugeridas: 4,
-                    repsSugeridas: "8-10",
-                    pausaSugerida: "90s",
-                    videoUrl: vid || "biomech://simulador",
-                    patron: pat,
-                    imagenPreview: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=700&q=80",
-                    clavesTecnicas: "Controlar la postura y la fase excéntrica.",
+                    seriesSugeridas: "",
+                    repsSugeridas: "",
+                    pausaSugerida: "",
+                    videoUrl: vid || "",
+                    patron: "general",
+                    imagenPreview: thumbImg,
+                    clavesTecnicas: "Controlar la postura y la técnica durante todo el recorrido.",
                     erroresComunes: "Evitar compensaciones lumbares."
                 });
             }
         }
 
         guardarDatosCDM();
-        mostrarToast(`🏋️ Ejercicio "${nom}" guardado y conectado a Rutinas, Videoteca y Hombrecito.`);
+        mostrarToast(`🏋️ Ejercicio "${nom}" guardado y conectado a Rutinas y Videoteca.`);
         renderizarSeccionBaseGeneral();
     };
 
@@ -852,13 +883,24 @@
         window.sincronizarEtiquetaSidebarBaseGeneral();
 
         const soloGym = esSoloGimnasioBG();
+        const estCF = obtenerEstadoGymCFBaseGeneral();
         const st = window._bgState;
         if (soloGym) st.tab = "ejercicios";
 
         const todos = basePersonas.filter(p => p && p.activo);
         const edades = [...new Set(todos.map(p => calcularEdadExacta(p)))].sort((a, b) => a - b);
         const deps = obtenerDeportesDisponibles();
-        const ejercicios = baseCatalogoEjercicios || [];
+
+        let ejercicios = Array.isArray(baseCatalogoEjercicios) ? [...baseCatalogoEjercicios] : [];
+        if (!estCF.tieneCrossfit) {
+            ejercicios = ejercicios.filter(ej => !String(ej?.grupo || "").toLowerCase().startsWith("crossfit"));
+        } else if (estCF.soloCrossfit) {
+            ejercicios.sort((a, b) => {
+                const aCF = String(a?.grupo || "").toLowerCase().startsWith("crossfit") ? 0 : 1;
+                const bCF = String(b?.grupo || "").toLowerCase().startsWith("crossfit") ? 0 : 1;
+                return aCF - bCF;
+            });
+        }
 
         sec.innerHTML = soloGym
             ? `<div id="bg37Body"></div>`
@@ -946,9 +988,9 @@
                     <div class="app-panel">
                         <div class="panel-head"><h3><i class="ri-add-circle-line"></i> Nuevo Ejercicio en Base Maestra</h3></div>
                         <form onsubmit="guardarNuevoEjercicioBase(event)">
-                            <div class="field" style="margin-bottom:0.65rem;"><label>Nombre del Ejercicio *</label><input type="text" id="bgEjNom" required placeholder="Ej: Sentadilla Goblet / Press Inclinado"></div>
+                            <div class="field" style="margin-bottom:0.65rem;"><label>Nombre del Ejercicio *</label><input type="text" id="bgEjNom" required placeholder="${estCF.soloCrossfit ? "Ej: Power Clean / Ring Dips / Wall Walk" : "Ej: Sentadilla Goblet / Press Inclinado"}"></div>
                             <div class="grid-2" style="margin-bottom:0.65rem;">
-                                <div class="field"><label>Grupo Muscular</label><input type="text" id="bgEjGrp" placeholder="Ej: Tren Inferior / Empuje"></div>
+                                <div class="field"><label>Grupo Muscular / Disciplina</label><input type="text" id="bgEjGrp" placeholder="${estCF.soloCrossfit ? "Ej: CrossFit — Gimnásticos" : "Ej: Tren Inferior / Empuje"}"></div>
                                 <div class="field"><label>Medición</label>
                                     <select id="bgEjTip">
                                         <option value="fuerza_kg">🏋️ Kilos + Reps (1RM)</option>
@@ -959,18 +1001,7 @@
                                     </select>
                                 </div>
                             </div>
-                            <div class="field" style="margin-bottom:0.65rem;">
-                                <label>🏃 Animación del Hombrecito (Patrón Biomecánico)</label>
-                                <div style="display:flex; gap:0.6rem; align-items:center;">
-                                    <select id="bgEjPatron" style="flex:1;" onchange="const c=document.getElementById('bgPreviewStickman'); if(c) c.dataset.patron=this.value;">
-                                        ${PATRONES_HOMBRECITO.map(pt => `<option value="${pt.clave}">${pt.label}</option>`).join("")}
-                                    </select>
-                                    <div class="routine-stickman-mini" style="width:62px; height:62px; background:var(--surface-subtle); border:1px solid var(--line-strong); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-                                        <canvas id="bgPreviewStickman" data-patron="squat" width="58" height="58" style="width:58px; height:58px;"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="field" style="margin-bottom:0.85rem;"><label>Link de Video Técnico (Opcional)</label><input type="url" id="bgEjVid" placeholder="https://youtube.com/..."></div>
+                            <div class="field" style="margin-bottom:0.85rem;"><label>Link de Video Técnico (YouTube / Shorts — Opcional)</label><input type="url" id="bgEjVid" placeholder="https://youtube.com/..."></div>
                             <button type="submit" class="btn btn-primary" style="width:100%;">💾 Guardar en Base Maestra</button>
                         </form>
                     </div>
@@ -978,17 +1009,18 @@
                     <div class="app-panel">
                         <div class="panel-head">
                             <h3><i class="ri-list-check-2"></i> Catálogo Activo (${ejercicios.length})</h3>
-                            ${soloGym ? `<a href="gym.html" class="btn btn-secondary btn-sm">👥 Ir a Socios del Gym →</a>` : ""}
+                            ${soloGym ? `<a href="gym.html" class="btn btn-secondary btn-sm">${estCF.soloCrossfit ? "🔥 Ir a Atletas del Box →" : "👥 Ir a Socios del Gym →"}</a>` : ""}
                         </div>
                         <div class="table-wrap">
                             <table class="app-table" style="font-size:0.82rem;">
-                                <thead><tr><th>Ejercicio</th><th>Grupo</th><th>Patrón</th><th style="text-align:right;"></th></tr></thead>
+                                <thead><tr><th>Ejercicio</th><th>Grupo</th><th>Medición</th><th>Video</th><th style="text-align:right;"></th></tr></thead>
                                 <tbody>
                                     ${ejercicios.map(ej => `
                                         <tr>
-                                            <td><strong>${ej.nombre}</strong>${ej.video ? ` <a href="${ej.video}" target="_blank" class="badge badge-celeste">▶ Video</a>` : ""}</td>
+                                            <td><strong>${ej.nombre}</strong></td>
                                             <td>${ej.grupo || "General"}</td>
-                                            <td><span class="badge badge-purple">${ej.patron || "squat"}</span></td>
+                                            <td><span class="badge badge-purple">${ETIQUETAS_MEDICION_BG[ej.tipo] || "🏋️ Fuerza"}</span></td>
+                                            <td>${ej.video && /^https?:\/\//i.test(ej.video) ? `<a href="${ej.video}" target="_blank" rel="noopener noreferrer" class="badge badge-ok">▶ Ver Video</a>` : `<small style="color:var(--ink-400);">Sin video</small>`}</td>
                                             <td style="text-align:right;"><button type="button" class="btn btn-danger btn-sm" onclick="eliminarEjercicioBase('${ej.id}')">🗑️</button></td>
                                         </tr>
                                     `).join("")}
@@ -998,7 +1030,6 @@
                     </div>
                 </div>
             `;
-            if (typeof iniciarLoopBiomecanico60FPS === "function") iniciarLoopBiomecanico60FPS();
         }
     };
 
